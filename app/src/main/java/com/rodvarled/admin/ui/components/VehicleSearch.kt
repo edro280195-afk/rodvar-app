@@ -2,23 +2,16 @@ package com.rodvarled.admin.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rodvarled.admin.core.util.toUserMessage
 import com.rodvarled.admin.data.remote.dto.VehicleSearchHit
@@ -87,7 +80,7 @@ class VehicleSearcher(
     }
 }
 
-/** Caja de búsqueda de vehículo. Ya elegido, se muestra como una fila con la opción de cambiarlo. */
+/** Caja de búsqueda de vehículo. Ya elegido, se muestra como una tarjeta que al tocarla permite cambiarlo. */
 @Composable
 fun VehicleSearchField(
     state: VehicleSearchUiState,
@@ -96,40 +89,26 @@ fun VehicleSearchField(
     onClear: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val selected = state.selected
         if (selected != null) {
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)
-                ) {
-                    Icon(Icons.Filled.DirectionsCar, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                    Text(
-                        selected.label,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                        modifier = Modifier.weight(1f).padding(start = 10.dp)
-                    )
-                    TextButton(onClick = onClear) { Text("Cambiar") }
-                }
-            }
+            ListCard(
+                title = selected.label,
+                subtitle = "Carro",
+                onClick = onClear,
+                leading = { IconTile(Icons.Outlined.DirectionsCar, tone = Tone.Night) },
+                trailing = { Pill("Cambiar") }
+            )
         } else {
-            OutlinedTextField(
+            BigField(
                 value = state.query,
                 onValueChange = onQueryChange,
-                label = { Text("Vehículo (opcional)") },
-                placeholder = { Text("Escribe marca, modelo y año: Civic 2018") },
-                leadingIcon = { Icon(Icons.Filled.DirectionsCar, contentDescription = null) },
-                trailingIcon = {
-                    if (state.isSearching) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                },
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth()
+                label = "¿Qué carro es? (opcional)",
+                placeholder = "Ejemplo: Civic 2018",
+                icon = Icons.Outlined.DirectionsCar,
+                trailing = if (state.isSearching) {
+                    { CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp) }
+                } else null
             )
 
             state.error?.let {
@@ -145,12 +124,7 @@ fun VehicleSearchField(
             }
 
             state.results.take(8).forEach { hit ->
-                RodvarListRow(
-                    onClick = { onSelect(hit) },
-                    leading = { IconBadge(Icons.Filled.DirectionsCar, modifier = Modifier.size(36.dp)) },
-                    headline = { Text(hit.label, style = MaterialTheme.typography.bodyMedium) },
-                    showChevron = false
-                )
+                ListCard(title = hit.label, onClick = { onSelect(hit) }, leading = { IconTile(Icons.Outlined.DirectionsCar, size = 44.dp) })
             }
         }
     }

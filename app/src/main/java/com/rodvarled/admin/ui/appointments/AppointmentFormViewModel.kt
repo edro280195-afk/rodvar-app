@@ -3,6 +3,7 @@ package com.rodvarled.admin.ui.appointments
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rodvarled.admin.core.pricing.listPriceFor
+import com.rodvarled.admin.core.util.PhoneUtils
 import com.rodvarled.admin.core.util.toUserMessage
 import com.rodvarled.admin.data.remote.dto.BulbTypeVariant
 import com.rodvarled.admin.data.remote.dto.CreateAppointmentRequest
@@ -57,6 +58,13 @@ data class AppointmentFormUiState(
 
     val customerName: String = "",
     val customerPhone: String = "",
+    /** Lo que se escribe para encontrar a un cliente que ya existe. */
+    val customerQuery: String = "",
+    /** Si el servicio es en casa del cliente (si no, es en el taller y no se manda dirección). */
+    val atHome: Boolean = false,
+    /** Enlace de WhatsApp que hay que abrir tras "Guardar y avisar al cliente". */
+    val whatsAppUrlToOpen: String? = null,
+    val deleted: Boolean = false,
     val customerSuggestions: List<CustomerLookup> = emptyList(),
     val source: String = "Local",
     val status: String = "Pendiente",
@@ -158,6 +166,7 @@ class AppointmentFormViewModel @Inject constructor(
                         serviceBayName = appt.serviceBayName ?: "",
                         cancellationReason = appt.cancellationReason ?: "",
                         notes = appt.notes ?: "",
+                        atHome = appt.isRevision || appt.isAtHome,
                         serviceAddress = appt.serviceAddress ?: "",
                         serviceLatitude = appt.serviceLatitude,
                         serviceLongitude = appt.serviceLongitude,
@@ -217,6 +226,11 @@ class AppointmentFormViewModel @Inject constructor(
 
     // ----- Cliente -----
 
+    fun onCustomerQueryChange(value: String) {
+        _uiState.value = _uiState.value.copy(customerQuery = value)
+        lookupCustomers(value, minLength = 2)
+    }
+
     fun onCustomerNameChange(value: String) {
         _uiState.value = _uiState.value.copy(customerName = value)
         lookupCustomers(value, minLength = 2)
@@ -251,6 +265,8 @@ class AppointmentFormViewModel @Inject constructor(
             customerName = customer.name,
             customerPhone = customer.phone,
             customerSuggestions = emptyList(),
+            customerQuery = "",
+            atHome = state.atHome || fillAddress,
             serviceAddress = if (fillAddress) customer.lastServiceAddress!! else state.serviceAddress,
             serviceLatitude = if (fillAddress) customer.lastServiceLatitude else state.serviceLatitude,
             serviceLongitude = if (fillAddress) customer.lastServiceLongitude else state.serviceLongitude,
@@ -274,6 +290,8 @@ class AppointmentFormViewModel @Inject constructor(
         // Una revisión no lleva productos: se limpian para que no viajen en la cotización.
         _uiState.value = state.copy(
             serviceType = value,
+            // La revisión es a domicilio.
+            atHome = state.atHome || value == SERVICE_TYPE_REVISION,
             visitFee = if (value == SERVICE_TYPE_REVISION) state.homeVisitFee else state.visitFee,
             selectedProducts = if (value == SERVICE_TYPE_REVISION) emptyList() else state.selectedProducts
         )
@@ -298,6 +316,10 @@ class AppointmentFormViewModel @Inject constructor(
     }
 
     // ----- Domicilio -----
+
+    fun onPlaceChange(atHome: Boolean) {
+        _uiState.value = _uiState.value.copy(atHome = atHome)
+    }
 
     fun onServiceAddressChange(value: String) {
         _uiState.value = _uiState.value.copy(
@@ -388,8 +410,24 @@ class AppointmentFormViewModel @Inject constructor(
 
     // ----- Guardar -----
 
-    fun save() {
+    fun consumeWhatsAppUrl() {
+        _uiState.value = _uiState.value.copy(whatsAppUrlToOpen = null, saved = true)
+    }
+
+    fun delete() {
+        val id = editingId ?: return
+        _uiState.value = _uiState.value.copy(isSaving = true, error = null)
+        viewModelScope.launch {
+            appointmentsRepository.deleteAppointment(id)
+                .onSuccess { _uiState.value = _uiState.value.copy(isSaving = false, deleted = true) }
+                .onFailure { _uiState.value = _uiState.value.copy(isSaving = false, error = it.toUserMessage()) }
+        }
+    }
+
+    /** Con `notifyCustomer`, después de guardar se genera el itinerario y se abre WhatsApp con el mensaje listo. */
+    fun save(notifyCustomer: Boolean = false) {
         val state = _uiState.value
+        if (state.isSaving) return
         if (state.customerName.isBlank() || state.customerPhone.isBlank()) {
             _uiState.value = state.copy(error = "El nombre y el teléfono del cliente son obligatorios.")
             return
@@ -410,6 +448,11 @@ class AppointmentFormViewModel @Inject constructor(
                 .map { CreateQuoteItemRequest(it.product.id, it.quantity, it.bulbTypeId) }
                 .takeIf { it.isNotEmpty() && !state.isRevision }
             val visitFeeAmount = if (state.isRevision) state.visitFee else null
+            val address = state.serviceAddress.takeIf { state.atHome && it.isNotBlank() }
+            val latitude = state.serviceLatitude.takeIf { state.atHome }
+            val longitude = state.serviceLongitude.takeIf { state.atHome }
+            val placeId = state.googlePlaceId.takeIf { state.atHome }
+            var createdId: Int? = null
             val needsInstallationCompletion = editingId != null &&
                 state.status == "Instalada" && state.originalStatus != "Instalada"
             val statusToSave = if (needsInstallationCompletion) state.originalStatus else state.status
@@ -427,10 +470,10 @@ class AppointmentFormViewModel @Inject constructor(
                         technicianName = state.technicianName.ifBlank { null },
                         serviceBayName = state.serviceBayName.ifBlank { null },
                         notes = state.notes.ifBlank { null },
-                        serviceAddress = state.serviceAddress.ifBlank { null },
-                        serviceLatitude = state.serviceLatitude,
-                        serviceLongitude = state.serviceLongitude,
-                        googlePlaceId = state.googlePlaceId,
+                        serviceAddress = address,
+                        serviceLatitude = latitude,
+                        serviceLongitude = longitude,
+                        googlePlaceId = placeId,
                         vehicleTrimId = trimId,
                         serviceType = state.serviceType,
                         visitFeeAmount = visitFeeAmount,
@@ -451,17 +494,34 @@ class AppointmentFormViewModel @Inject constructor(
                         technicianName = state.technicianName.ifBlank { null },
                         serviceBayName = state.serviceBayName.ifBlank { null },
                         notes = state.notes.ifBlank { null },
-                        serviceAddress = state.serviceAddress.ifBlank { null },
-                        serviceLatitude = state.serviceLatitude,
-                        serviceLongitude = state.serviceLongitude,
-                        googlePlaceId = state.googlePlaceId,
+                        serviceAddress = address,
+                        serviceLatitude = latitude,
+                        serviceLongitude = longitude,
+                        googlePlaceId = placeId,
                         vehicleTrimId = trimId,
                         serviceType = state.serviceType,
                         visitFeeAmount = visitFeeAmount,
                         items = items,
                         quoteId = state.quoteId
                     )
-                )
+                ).onSuccess { createdId = it.id }
+            }
+
+            val newId = createdId
+            if (result.isSuccess && notifyCustomer && newId != null) {
+                appointmentsRepository.sendItinerary(newId)
+                    .onSuccess {
+                        val message = buildConfirmationMessage(
+                            state.customerName, state.requestedDate, state.requestedTime, it.portalUrl
+                        )
+                        _uiState.value = _uiState.value.copy(
+                            isSaving = false,
+                            whatsAppUrlToOpen = PhoneUtils.buildWhatsAppUrl(state.customerPhone, message)
+                        )
+                    }
+                    // La cita ya quedó guardada: se cierra y el aviso se puede mandar desde su detalle.
+                    .onFailure { _uiState.value = _uiState.value.copy(isSaving = false, saved = true) }
+                return@launch
             }
 
             result

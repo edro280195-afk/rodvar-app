@@ -1,78 +1,70 @@
 package com.rodvarled.admin.ui.appointments
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
-import com.rodvarled.admin.ui.navigation.Screen
-import com.rodvarled.admin.ui.components.DropdownSelector
-import com.rodvarled.admin.ui.components.IconBadge
-import com.rodvarled.admin.ui.components.PhoneInputField
-import com.rodvarled.admin.ui.components.RodvarDatePickerDialog
-import com.rodvarled.admin.ui.components.RodvarListRow
-import com.rodvarled.admin.ui.components.RodvarTimePickerDialog
-import com.rodvarled.admin.data.remote.dto.SERVICE_TYPE_INSTALLATION
-import com.rodvarled.admin.data.remote.dto.SERVICE_TYPE_REVISION
-import com.rodvarled.admin.ui.components.MoneyField
-import com.rodvarled.admin.ui.components.ProductPickerSheet
+import com.rodvarled.admin.ui.components.BigButton
+import com.rodvarled.admin.ui.components.BigButtonStyle
+import com.rodvarled.admin.ui.components.BigField
+import com.rodvarled.admin.ui.components.BigOption
+import com.rodvarled.admin.ui.components.BottomDock
+import com.rodvarled.admin.ui.components.ConfirmDialog
+import com.rodvarled.admin.ui.components.FullScreenLoading
+import com.rodvarled.admin.ui.components.IconTile
+import com.rodvarled.admin.ui.components.ListCard
+import com.rodvarled.admin.ui.components.NoticeCard
+import com.rodvarled.admin.ui.components.Pill
+import com.rodvarled.admin.ui.components.ScreenHeader
+import com.rodvarled.admin.ui.components.StepHeader
+import com.rodvarled.admin.ui.components.Tone
 import com.rodvarled.admin.ui.components.VehicleSearchField
-import com.rodvarled.admin.ui.components.SectionHeader
+import com.rodvarled.admin.ui.components.VehicleSearchUiState
 import com.rodvarled.admin.ui.components.formatMoney
+import com.rodvarled.admin.ui.navigation.Screen
+import com.rodvarled.admin.ui.theme.RodvarBackground
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppointmentFormScreen(
     appointmentId: Int?,
@@ -81,19 +73,30 @@ fun AppointmentFormScreen(
     viewModel: AppointmentFormViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val vehicleSearch by viewModel.vehicleSearcher.state.collectAsState()
-    var showDatePicker by remember { mutableStateOf(false) }
-    var showTimePicker by remember { mutableStateOf(false) }
-    var showProductSheet by remember { mutableStateOf(false) }
+    val vehicle by viewModel.vehicleSearcher.state.collectAsState()
+    val context = LocalContext.current
 
     LaunchedEffect(appointmentId) {
-        appointmentId?.let { viewModel.loadForEdit(it) }
+        // Al volver de otra pantalla no se recarga, para no borrar lo que ya se cambió.
+        if (appointmentId != null && !viewModel.uiState.value.isEditMode) viewModel.loadForEdit(appointmentId)
     }
     LaunchedEffect(quoteId) {
         if (appointmentId == null) quoteId?.let(viewModel::loadFromQuote)
     }
     LaunchedEffect(uiState.saved) {
         if (uiState.saved) navController.popBackStack()
+    }
+    LaunchedEffect(uiState.deleted) {
+        // La cita ya no existe: se cierra también su detalle.
+        if (uiState.deleted && !navController.popBackStack(Screen.AppointmentDetail.route, inclusive = true)) {
+            navController.popBackStack()
+        }
+    }
+    LaunchedEffect(uiState.whatsAppUrlToOpen) {
+        uiState.whatsAppUrlToOpen?.let { url ->
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            viewModel.consumeWhatsAppUrl()
+        }
     }
     LaunchedEffect(uiState.completeInstallationAppointmentId) {
         val appointmentIdToComplete = uiState.completeInstallationAppointmentId ?: return@LaunchedEffect
@@ -103,394 +106,309 @@ fun AppointmentFormScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(if (uiState.isEditMode) "Editar cita" else if (uiState.quoteId != null) "Agendar cotización" else "Nueva cita") },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
-                    }
-                }
-            )
-        },
-        bottomBar = {
-            Surface(shadowElevation = 10.dp, color = MaterialTheme.colorScheme.surface) {
-                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                    if (uiState.error != null) {
-                        Text(uiState.error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 8.dp))
-                    }
-                    Button(onClick = viewModel::save, enabled = !uiState.isSaving, modifier = Modifier.fillMaxWidth()) {
-                        if (uiState.isSaving) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        } else {
-                            Text(when {
-                                uiState.isEditMode -> "Guardar cambios"
-                                uiState.quoteId != null -> "Agendar instalación"
-                                else -> "Crear cita"
-                            })
-                        }
-                    }
-                }
-            }
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            SectionHeader("Tipo de servicio", modifier = Modifier.padding(top = 8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                FilterChip(
-                    selected = !uiState.isRevision,
-                    onClick = { viewModel.onServiceTypeChange(SERVICE_TYPE_INSTALLATION) },
-                    label = { Text("Instalación") }
-                )
-                FilterChip(
-                    selected = uiState.isRevision,
-                    onClick = { viewModel.onServiceTypeChange(SERVICE_TYPE_REVISION) },
-                    label = { Text("Revisión a domicilio · ${formatMoney(uiState.homeVisitFee)}") }
-                )
-            }
-            if (uiState.isRevision) {
-                MoneyField(
-                    value = uiState.visitFee,
-                    onValueChange = viewModel::onVisitFeeChange,
-                    label = "Costo de la revisión",
-                    supportingText = "Se le avisa al cliente en el itinerario. Pon 0 si no se cobrará.",
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                )
-            }
-
-            SectionHeader("Cliente")
-            PhoneInputField(
-                phone = uiState.customerPhone,
-                onPhoneChange = viewModel::onCustomerPhoneChange,
-                label = "Teléfono",
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
-            )
-
-            OutlinedTextField(
-                value = uiState.customerName,
-                onValueChange = viewModel::onCustomerNameChange,
-                label = { Text("Nombre completo") },
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-            )
-
-            if (uiState.customerSuggestions.isNotEmpty()) {
-                Column(modifier = Modifier.padding(top = 4.dp)) {
-                    uiState.customerSuggestions.take(4).forEach { suggestion ->
-                        RodvarListRow(
-                            onClick = { viewModel.pickCustomerSuggestion(suggestion) },
-                            leading = { IconBadge(Icons.Filled.Person, modifier = Modifier.size(36.dp)) },
-                            headline = { Text(suggestion.name, style = MaterialTheme.typography.bodyMedium) },
-                            supporting = {
-                                Text(
-                                    listOfNotNull(suggestion.phone, suggestion.lastVehicleLabel).joinToString(" · "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            },
-                            showChevron = false
-                        )
-                    }
-                }
-            }
-
-            SectionHeader("Origen")
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-            ) {
-                APPOINTMENT_SOURCES.forEach { source ->
-                    FilterChip(
-                        selected = uiState.source == source,
-                        onClick = { viewModel.onSourceChange(source) },
-                        label = { Text(source) }
-                    )
-                }
-            }
-            OutlinedTextField(
-                value = uiState.source,
-                onValueChange = viewModel::onSourceChange,
-                label = { Text("Origen de la cita") },
-                placeholder = { Text("Escribe cualquier canal o referencia") },
-                supportingText = { Text("Puedes usar una opción sugerida o escribir otra. Máximo 50 caracteres.") },
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
-            )
-
-            if (uiState.isEditMode) {
-                SectionHeader("Estado de la cita")
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                ) {
-                    APPOINTMENT_STATUSES.forEach { status ->
-                        FilterChip(
-                            selected = uiState.status == status,
-                            onClick = { viewModel.onStatusChange(status) },
-                            label = { Text(status) }
-                        )
-                    }
-                }
-                if (uiState.status == "Instalada" && uiState.originalStatus != "Instalada") {
-                    Text(
-                        "Al guardar, se abrirá el cierre de instalación para registrar el servicio y emitir su garantía.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
-                if (uiState.status == "Cancelada") {
-                    OutlinedTextField(
-                        value = uiState.cancellationReason,
-                        onValueChange = viewModel::onCancellationReasonChange,
-                        label = { Text("Motivo de cancelación") },
-                        minLines = 2,
-                        shape = MaterialTheme.shapes.medium,
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                    )
-                }
-            }
-
-            SectionHeader("Fecha y hora")
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-            ) {
-                val today = java.time.LocalDate.now().toString()
-                val tomorrow = java.time.LocalDate.now().plusDays(1).toString()
-                val dayAfter = java.time.LocalDate.now().plusDays(2).toString()
-                FilterChip(selected = uiState.requestedDate == today, onClick = { viewModel.setDateInDays(0) }, label = { Text("Hoy") })
-                FilterChip(selected = uiState.requestedDate == tomorrow, onClick = { viewModel.setDateInDays(1) }, label = { Text("Mañana") })
-                FilterChip(selected = uiState.requestedDate == dayAfter, onClick = { viewModel.setDateInDays(2) }, label = { Text("Pasado mañana") })
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-            ) {
-                QUICK_APPOINTMENT_HOURS.forEach { hour ->
-                    FilterChip(
-                        selected = uiState.requestedTime.startsWith("%02d:00".format(hour)),
-                        onClick = { viewModel.setHour(hour) },
-                        label = { Text(if (hour < 12) "$hour am" else if (hour == 12) "12 pm" else "${hour - 12} pm") }
-                    )
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                DateTimeTile(
-                    icon = Icons.Filled.CalendarMonth,
-                    label = "Fecha",
-                    value = uiState.requestedDate.ifBlank { null }?.let { formatAppointmentDate(it) } ?: "Elegir fecha",
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.weight(1f)
-                )
-                DateTimeTile(
-                    icon = Icons.Filled.Schedule,
-                    label = "Hora",
-                    value = uiState.requestedTime.ifBlank { null }?.let { formatAppointmentTime(it) } ?: "Elegir hora",
-                    onClick = { showTimePicker = true },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            SectionHeader("Agenda de instalación")
-            OutlinedTextField(
-                value = uiState.technicianName,
-                onValueChange = viewModel::onTechnicianChange,
-                label = { Text("Técnico responsable") },
-                placeholder = { Text("Nombre del técnico") },
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = uiState.serviceBayName,
-                onValueChange = viewModel::onServiceBayChange,
-                label = { Text("Bahía o espacio") },
-                placeholder = { Text("Ej. Bahía 1 o Domicilio") },
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth()
-            )
-            DropdownSelector(
-                label = "Duración estimada",
-                items = listOf(60, 90, 120, 150, 180, 240),
-                selected = uiState.durationMinutes,
-                labelOf = { "$it minutos" },
-                onSelect = viewModel::onDurationChange,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            SectionHeader("Ubicación del servicio")
-            OutlinedTextField(
-                value = uiState.serviceAddress,
-                onValueChange = viewModel::onServiceAddressChange,
-                label = { Text("Dirección del domicilio") },
-                placeholder = { Text("Busca calle, número, colonia o negocio") },
-                singleLine = true,
-                trailingIcon = {
-                    if (uiState.isAddressSearching) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                    } else if (uiState.serviceLatitude != null && uiState.serviceLongitude != null) {
-                        Icon(Icons.Filled.LocationOn, contentDescription = "Ubicación guardada", tint = MaterialTheme.colorScheme.primary)
-                    }
-                },
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
-            )
-
-            if (uiState.addressSuggestions.isNotEmpty()) {
-                Column(modifier = Modifier.padding(top = 4.dp)) {
-                    uiState.addressSuggestions.forEach { suggestion ->
-                        RodvarListRow(
-                            onClick = { viewModel.selectAddress(suggestion) },
-                            leading = { IconBadge(Icons.Filled.LocationOn, modifier = Modifier.size(36.dp)) },
-                            headline = { Text(suggestion.primaryText, style = MaterialTheme.typography.bodyMedium) },
-                            supporting = { Text(suggestion.secondaryText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                            showChevron = false
-                        )
-                    }
-                }
-            }
-
-            if (uiState.serviceLatitude != null && uiState.serviceLongitude != null) {
-                Text(
-                    "Ubicación precisa guardada · ${"%.6f".format(uiState.serviceLatitude)}, ${"%.6f".format(uiState.serviceLongitude)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
-            } else if (uiState.addressError != null) {
-                Text(
-                    uiState.addressError!!,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
-            }
-
-            SectionHeader("Vehículo")
-            VehicleSearchField(
-                state = vehicleSearch,
-                onQueryChange = viewModel.vehicleSearcher::onQueryChange,
-                onSelect = viewModel.vehicleSearcher::select,
-                onClear = viewModel.vehicleSearcher::clear
-            )
-
-            if (!uiState.isRevision) {
-                SectionHeader("Productos / servicios")
-                Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
-                ) {
-                    Text(
-                        if (uiState.selectedProducts.isEmpty()) "Ninguno agregado" else "${uiState.selectedProducts.sumOf { it.quantity }} pieza(s) · ${formatMoney(uiState.total)} estimado",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    TextButton(onClick = { showProductSheet = true }) { Text("+ Agregar") }
-                }
-
-                uiState.selectedProducts.forEach { selected ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(selected.product.name, style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                listOfNotNull(selected.variant?.bulbTypeName?.takeIf { it.isNotBlank() }, "${formatMoney(selected.unitPrice)} c/u").joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        IconButton(onClick = { viewModel.changeQuantity(selected, selected.quantity - 1) }, enabled = selected.quantity > 1) {
-                            Icon(Icons.Filled.Remove, contentDescription = "Restar")
-                        }
-                        Text(selected.quantity.toString(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 4.dp))
-                        IconButton(onClick = { viewModel.changeQuantity(selected, selected.quantity + 1) }) {
-                            Icon(Icons.Filled.Add, contentDescription = "Sumar")
-                        }
-                        IconButton(onClick = { viewModel.removeProduct(selected) }) {
-                            Icon(Icons.Filled.Close, contentDescription = "Quitar", modifier = Modifier.size(18.dp))
-                        }
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
-                }
-            }
-
-            SectionHeader("Notas")
-            OutlinedTextField(
-                value = uiState.notes,
-                onValueChange = viewModel::onNotesChange,
-                minLines = 2,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
-            )
-
-            Spacer(Modifier.height(20.dp))
-        }
-    }
-
-    if (showDatePicker) {
-        RodvarDatePickerDialog(
-            initialDate = uiState.requestedDate.ifBlank { null },
-            onDismiss = { showDatePicker = false },
-            onConfirm = viewModel::onDateChange
+    val actions = remember(viewModel) {
+        AppointmentFormActions(
+            onCustomerQuery = viewModel::onCustomerQueryChange,
+            onCustomerName = viewModel::onCustomerNameChange,
+            onCustomerPhone = viewModel::onCustomerPhoneChange,
+            onPickCustomer = viewModel::pickCustomerSuggestion,
+            onServiceType = viewModel::onServiceTypeChange,
+            onVisitFee = viewModel::onVisitFeeChange,
+            onVehicleQuery = viewModel.vehicleSearcher::onQueryChange,
+            onVehicleSelect = viewModel.vehicleSearcher::select,
+            onVehicleClear = viewModel.vehicleSearcher::clear,
+            onAddProduct = viewModel::addProduct,
+            onQuantity = viewModel::changeQuantity,
+            onRemoveProduct = viewModel::removeProduct,
+            onDate = viewModel::onDateChange,
+            onTime = viewModel::onTimeChange,
+            onPlace = viewModel::onPlaceChange,
+            onAddress = viewModel::onServiceAddressChange,
+            onPickAddress = viewModel::selectAddress,
+            onSource = viewModel::onSourceChange,
+            onTechnician = viewModel::onTechnicianChange,
+            onBay = viewModel::onServiceBayChange,
+            onDuration = viewModel::onDurationChange,
+            onNotes = viewModel::onNotesChange,
+            onStatus = viewModel::onStatusChange,
+            onCancellationReason = viewModel::onCancellationReasonChange
         )
     }
-    if (showTimePicker) {
-        RodvarTimePickerDialog(
-            initialTime = uiState.requestedTime.ifBlank { null },
-            onDismiss = { showTimePicker = false },
-            onConfirm = viewModel::onTimeChange
-        )
-    }
+    val onClose: () -> Unit = { navController.popBackStack() }
 
-    if (showProductSheet) {
-        ProductPickerSheet(
-            products = uiState.availableProducts,
-            countOf = { productId, variantId ->
-                uiState.selectedProducts.filter { it.product.id == productId && it.bulbTypeId == variantId }.sumOf { it.quantity }
-            },
-            onPick = viewModel::addProduct,
-            onDismiss = { showProductSheet = false },
-            onlyInStock = false
+    if (appointmentId != null) {
+        EditAppointmentContent(uiState, vehicle, actions, onClose, onSave = { viewModel.save() }, onDelete = viewModel::delete)
+    } else {
+        NewAppointmentContent(
+            uiState = uiState,
+            vehicle = vehicle,
+            actions = actions,
+            // Desde una cotización ya se sabe quién y qué: se empieza por el día.
+            startStep = if (quoteId != null) 3 else 1,
+            onClose = onClose,
+            onSave = viewModel::save
         )
     }
 }
 
-/** Tile de fecha/hora: ícono + etiqueta arriba, valor grande abajo — reemplaza el selector de texto plano. */
+// ---------- Cita nueva: una pregunta por pantalla ----------
+
+private const val TOTAL_STEPS = 4
+
 @Composable
-private fun DateTimeTile(
-    icon: ImageVector,
-    label: String,
-    value: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+fun NewAppointmentContent(
+    uiState: AppointmentFormUiState,
+    vehicle: VehicleSearchUiState,
+    actions: AppointmentFormActions,
+    startStep: Int,
+    onClose: () -> Unit,
+    onSave: (Boolean) -> Unit
 ) {
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        modifier = modifier
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
-            }
-            Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+    var step by rememberSaveable { mutableIntStateOf(startStep) }
+    var missing by rememberSaveable { mutableStateOf<String?>(null) }
+    val focusManager = LocalFocusManager.current
+
+    fun back() {
+        missing = null
+        if (step > 1) step-- else onClose()
+    }
+
+    fun next() {
+        if (step == 1 && (uiState.customerName.isBlank() || uiState.customerPhone.isBlank())) {
+            missing = "Falta el nombre y el teléfono del cliente."
+            return
         }
+        missing = null
+        focusManager.clearFocus()
+        step++
+    }
+
+    BackHandler(onBack = ::back)
+
+    Column(modifier = Modifier.fillMaxSize().background(RodvarBackground).imePadding()) {
+        StepHeader(
+            question = when (step) {
+                1 -> "¿Quién es tu cliente?"
+                2 -> "¿Qué le vamos a hacer?"
+                3 -> "¿Qué día y a qué hora?"
+                else -> "¿Dónde será?"
+            },
+            step = step,
+            total = TOTAL_STEPS,
+            onBack = ::back,
+            hint = if (step == 1) "Escribe su nombre o su teléfono." else null
+        )
+
+        if (uiState.isLoading) {
+            FullScreenLoading(Modifier.weight(1f).fillMaxWidth())
+        } else {
+            // Cada paso arranca desde arriba.
+            key(step) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 12.dp)
+                ) {
+                    when (step) {
+                        1 -> CustomerStep(uiState, actions)
+                        2 -> ServiceStep(uiState, vehicle, actions)
+                        3 -> WhenStep(uiState, actions)
+                        else -> {
+                            PlaceStep(uiState, actions)
+                            AppointmentSummaryCard(uiState, vehicle)
+                            ExtraDetailsToggle(uiState, actions)
+                        }
+                    }
+                }
+            }
+        }
+
+        BottomDock {
+            (missing ?: uiState.error)?.let { FormError(it) }
+            if (step < TOTAL_STEPS) {
+                BigButton("Siguiente", ::next, icon = Icons.AutoMirrored.Filled.ArrowForward, enabled = !uiState.isLoading)
+            } else {
+                BigButton(
+                    "Guardar y avisar al cliente",
+                    { onSave(true) },
+                    icon = Icons.AutoMirrored.Outlined.Chat,
+                    loading = uiState.isSaving
+                )
+                BigButton("Solo guardar", { onSave(false) }, style = BigButtonStyle.Ghost, height = 44.dp, enabled = !uiState.isSaving)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FormError(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.error,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+// ---------- Cambiar una cita: se toca solo lo que cambia ----------
+
+private enum class EditSection(val title: String) {
+    Customer("¿Quién es tu cliente?"),
+    Vehicle("¿Qué carro es?"),
+    Service("¿Qué le vamos a hacer?"),
+    Schedule("¿Qué día y a qué hora?"),
+    Place("¿Dónde será?"),
+    Products("¿Qué focos?"),
+    Status("¿Cómo va la cita?"),
+    Details("Más detalles")
+}
+
+@Composable
+fun EditAppointmentContent(
+    uiState: AppointmentFormUiState,
+    vehicle: VehicleSearchUiState,
+    actions: AppointmentFormActions,
+    onClose: () -> Unit,
+    onSave: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var section by rememberSaveable { mutableStateOf<EditSection?>(null) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val current = section
+
+    BackHandler(enabled = current != null) { section = null }
+
+    Column(modifier = Modifier.fillMaxSize().background(RodvarBackground).imePadding()) {
+        ScreenHeader(
+            title = current?.title ?: "¿Qué quieres cambiar?",
+            onBack = { if (current != null) section = null else onClose() }
+        )
+
+        if (uiState.isLoading) {
+            FullScreenLoading(Modifier.weight(1f).fillMaxWidth())
+        } else {
+            key(current) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(if (current == null) 9.dp else 12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 12.dp)
+                ) {
+                    when (current) {
+                        null -> EditRows(uiState, vehicle) { section = it }
+                        EditSection.Customer -> CustomerStep(uiState, actions)
+                        EditSection.Vehicle -> VehicleSearchField(vehicle, actions.onVehicleQuery, actions.onVehicleSelect, actions.onVehicleClear)
+                        EditSection.Service -> {
+                            ServiceTypeOptions(uiState, actions)
+                            if (uiState.isRevision) RevisionFee(uiState, actions)
+                        }
+                        EditSection.Schedule -> WhenStep(uiState, actions)
+                        EditSection.Place -> PlaceStep(uiState, actions)
+                        EditSection.Products -> ProductsSection(uiState, actions)
+                        EditSection.Status -> StatusSection(uiState, actions)
+                        EditSection.Details -> ExtraDetails(uiState, actions)
+                    }
+                }
+            }
+        }
+
+        BottomDock {
+            uiState.error?.let { FormError(it) }
+            if (current != null) {
+                BigButton("Listo", { section = null }, icon = Icons.Outlined.Check)
+            } else {
+                BigButton("Guardar cambios", onSave, icon = Icons.Outlined.Check, loading = uiState.isSaving, enabled = !uiState.isLoading)
+                BigButton(
+                    "Borrar cita", { confirmDelete = true },
+                    icon = Icons.Outlined.DeleteOutline, style = BigButtonStyle.Danger, height = 48.dp,
+                    enabled = !uiState.isSaving && !uiState.isLoading
+                )
+            }
+        }
+    }
+
+    if (confirmDelete) {
+        ConfirmDialog(
+            title = "Borrar cita",
+            message = "Esto no se puede deshacer. ¿Borrar la cita para siempre?",
+            confirmLabel = "Borrar",
+            isDanger = true,
+            onConfirm = { confirmDelete = false; onDelete() },
+            onDismiss = { confirmDelete = false }
+        )
+    }
+}
+
+@Composable
+private fun EditRows(uiState: AppointmentFormUiState, vehicle: VehicleSearchUiState, onOpen: (EditSection) -> Unit) {
+    @Composable
+    fun row(icon: ImageVector, label: String, value: String, section: EditSection) {
+        ListCard(
+            title = value,
+            subtitle = label,
+            onClick = { onOpen(section) },
+            leading = { IconTile(icon, size = 46.dp) },
+            trailing = { Pill("Cambiar", tone = Tone.Gray) }
+        )
+    }
+
+    row(Icons.Outlined.Person, "Cliente", uiState.customerName.ifBlank { "Sin nombre" }, EditSection.Customer)
+    row(Icons.Outlined.DirectionsCar, "Carro", vehicle.selected?.label ?: "Sin registrar", EditSection.Vehicle)
+    row(
+        Icons.Outlined.Build, "Servicio",
+        if (uiState.isRevision) "Solo revisión · ${formatMoney(uiState.visitFee)}" else "Instalación",
+        EditSection.Service
+    )
+    row(Icons.Outlined.CalendarMonth, "Día y hora", whenText(uiState), EditSection.Schedule)
+    row(
+        Icons.Outlined.Home, "Lugar",
+        if (uiState.atHome) uiState.serviceAddress.ifBlank { "En su casa" } else "En el taller",
+        EditSection.Place
+    )
+    if (!uiState.isRevision) {
+        row(
+            Icons.Outlined.Lightbulb, "Focos",
+            uiState.selectedProducts.joinToString { "${it.quantity} × ${it.product.name}" }.ifBlank { "Ninguno" },
+            EditSection.Products
+        )
+    }
+    row(Icons.Outlined.Flag, "Estado", appointmentStatusLabel(uiState.status), EditSection.Status)
+    row(Icons.Outlined.Edit, "Técnico, origen y notas", "Más detalles", EditSection.Details)
+}
+
+@Composable
+private fun StatusSection(uiState: AppointmentFormUiState, actions: AppointmentFormActions) {
+    APPOINTMENT_STATUSES.forEach { status ->
+        BigOption(
+            selected = uiState.status == status,
+            icon = when (status) {
+                "Confirmada" -> Icons.Outlined.Check
+                "Instalada" -> Icons.Outlined.Lightbulb
+                "Cancelada" -> Icons.Outlined.DeleteOutline
+                else -> Icons.Outlined.CalendarMonth
+            },
+            title = appointmentStatusLabel(status),
+            onClick = { actions.onStatus(status) },
+            minHeight = 84.dp,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+    if (uiState.status == "Instalada" && uiState.originalStatus != "Instalada") {
+        NoticeCard("Al guardar se abre el cobro, para registrar el trabajo y crear su garantía.", tone = Tone.Blue)
+    }
+    if (uiState.status == "Cancelada") {
+        BigField(
+            value = uiState.cancellationReason,
+            onValueChange = actions.onCancellationReason,
+            label = "¿Por qué se cancela?",
+            singleLine = false,
+            minLines = 2
+        )
     }
 }

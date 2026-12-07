@@ -1,91 +1,158 @@
 package com.rodvarled.admin.ui.appointments
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rodvarled.admin.core.util.PhoneUtils
 import com.rodvarled.admin.data.remote.dto.AppointmentSummary
-import com.rodvarled.admin.ui.components.StatusBadge
-import com.rodvarled.admin.ui.theme.RodvarAmber
-import com.rodvarled.admin.ui.theme.RodvarEmerald
-import com.rodvarled.admin.ui.theme.RodvarOutline
-import com.rodvarled.admin.ui.theme.RodvarPrimary
-import com.rodvarled.admin.ui.theme.RodvarPrimaryContainer
+import com.rodvarled.admin.ui.components.Pill
+import com.rodvarled.admin.ui.components.Tone
+import com.rodvarled.admin.ui.theme.RodvarLed
+import com.rodvarled.admin.ui.theme.RodvarNight
 import com.rodvarled.admin.ui.theme.RodvarSurface
 import com.rodvarled.admin.ui.theme.RodvarTextPrimary
 import com.rodvarled.admin.ui.theme.RodvarTextSecondary
-import com.rodvarled.admin.ui.theme.appointmentStatusStyle
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
+private val localeMx = Locale("es", "MX")
+
 fun formatAppointmentDate(dateStr: String?): String {
     if (dateStr.isNullOrBlank()) return "Sin fecha"
     return runCatching {
         val date = LocalDate.parse(dateStr)
-        val dayName = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale("es", "MX")).replaceFirstChar { it.uppercase() }
-        "$dayName ${date.format(DateTimeFormatter.ofPattern("d MMM", Locale("es", "MX")))}"
+        val dayName = date.dayOfWeek.getDisplayName(TextStyle.SHORT, localeMx).replaceFirstChar { it.uppercase() }
+        "$dayName ${date.format(DateTimeFormatter.ofPattern("d MMM", localeMx))}"
     }.getOrDefault(dateStr)
 }
 
 fun formatAppointmentTime(timeStr: String?): String? {
     if (timeStr.isNullOrBlank()) return null
-    return runCatching { LocalTime.parse(timeStr).format(DateTimeFormatter.ofPattern("h:mm a", Locale("es", "MX"))) }
+    return runCatching { LocalTime.parse(timeStr).format(DateTimeFormatter.ofPattern("h:mm a", localeMx)) }
         .getOrDefault(timeStr)
 }
 
-fun dateGroupLabel(dateStr: String?): String {
+fun dateGroupLabel(dateStr: String?, today: LocalDate = LocalDate.now()): String {
     val date = runCatching { LocalDate.parse(dateStr) }.getOrNull() ?: return "Sin fecha"
-    val today = LocalDate.now()
     val days = java.time.temporal.ChronoUnit.DAYS.between(today, date)
     return when {
         days == 0L -> "Hoy"
         days == 1L -> "Mañana"
         days == -1L -> "Ayer"
-        days in 2..6 -> date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale("es", "MX")).replaceFirstChar { it.uppercase() }
-        else -> date.format(DateTimeFormatter.ofPattern("d 'de' MMMM", Locale("es", "MX")))
+        days in 2..6 -> date.dayOfWeek.getDisplayName(TextStyle.FULL, localeMx).replaceFirstChar { it.uppercase() }
+        else -> date.format(DateTimeFormatter.ofPattern("d 'de' MMMM", localeMx))
     }
 }
 
-/**
- * Tarjeta de cita de nivel Dribbble con bloque de fecha elevado, vehículos en badge y acciones de WhatsApp/Llamada 1-tap.
- */
+/** Hora dicha como se dice: "10:00 de la mañana". */
+fun spokenTime(timeStr: String?): String? {
+    val time = runCatching { LocalTime.parse(timeStr) }.getOrNull() ?: return null
+    val period = when {
+        time.hour < 12 -> "de la mañana"
+        time.hour == 12 -> "del día"
+        time.hour < 19 -> "de la tarde"
+        else -> "de la noche"
+    }
+    return "${clockText(time)} $period"
+}
+
+/** "1:00" a partir de las 13:00. */
+fun clockText(time: LocalTime): String = "%d:%02d".format((time.hour + 11) % 12 + 1, time.minute)
+
+fun appointmentStatusLabel(status: String): String = if (status == "Pendiente") "Sin confirmar" else status
+
+fun appointmentStatusTone(status: String): Tone = when (status) {
+    "Pendiente" -> Tone.Amber
+    "Confirmada" -> Tone.Blue
+    "Instalada" -> Tone.Green
+    "Cancelada" -> Tone.Red
+    else -> Tone.Gray
+}
+
+private fun appointmentStatusIcon(status: String): ImageVector = when (status) {
+    "Pendiente" -> Icons.Outlined.Schedule
+    "Instalada" -> Icons.Outlined.VerifiedUser
+    "Cancelada" -> Icons.Outlined.Close
+    else -> Icons.Outlined.Check
+}
+
+/** El vehículo de la cita, o null si no se capturó. */
+fun AppointmentSummary.vehicleLabel(): String? = vehicleInfo.takeIf { it.isNotBlank() && it != "No especificado" }
+
+val AppointmentSummary.isAtHome: Boolean
+    get() = !serviceAddress.isNullOrBlank() || (serviceLatitude != null && serviceLongitude != null)
+
+val AppointmentSummary.hasPhone: Boolean
+    get() = customerPhone.isNotBlank() && customerPhone != "N/A"
+
+fun Context.openWhatsApp(phone: String, message: String? = null) {
+    val url = if (message == null) PhoneUtils.buildWhatsAppUrl(phone) else PhoneUtils.buildWhatsAppUrl(phone, message)
+    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+}
+
+fun Context.dialPhone(phone: String) {
+    val clean = phone.replace(Regex("[^0-9+]"), "")
+    runCatching { startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$clean"))) }
+}
+
+/** Mensaje de WhatsApp con el enlace para que el cliente confirme su cita. */
+fun buildConfirmationMessage(customerName: String, requestedDate: String?, requestedTime: String?, portalUrl: String): String {
+    val firstName = customerName.trim()
+        .substringBefore(' ')
+        .lowercase()
+        .replaceFirstChar { it.titlecase() }
+        .ifBlank { "cliente" }
+    val date = requestedDate
+        ?.takeIf { it.isNotBlank() }
+        ?.let(::formatAppointmentDate)
+    val time = formatAppointmentTime(requestedTime)
+    val schedule = when {
+        date != null && time != null -> " el $date a las $time"
+        date != null -> " el $date"
+        time != null -> " a las $time"
+        else -> ""
+    }
+
+    return "Hola, $firstName. Confirma tu cita Rodvar LED$schedule en este enlace:\n$portalUrl\nToca «Confirmar cita»."
+}
+
+/** Tarjeta de una cita: la hora en grande, quién es, en qué va y WhatsApp a un toque. */
 @Composable
 fun AppointmentCard(
     appointment: AppointmentSummary,
@@ -93,147 +160,91 @@ fun AppointmentCard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val style = appointmentStatusStyle(appointment.status)
-    val parsedDate = runCatching { LocalDate.parse(appointment.requestedDate) }.getOrNull()
+    val time = runCatching { LocalTime.parse(appointment.requestedTime) }.getOrNull()
+    val detail = listOfNotNull(
+        if (appointment.isRevision) "Solo revisión" else appointment.vehicleLabel(),
+        if (appointment.isAtHome) "A domicilio" else "Taller"
+    ).joinToString(" · ")
+    val resources = listOfNotNull(
+        appointment.technicianName?.takeIf { it.isNotBlank() }?.let { "Téc. $it" },
+        appointment.serviceBayName?.takeIf { it.isNotBlank() }?.let { "Bahía $it" }
+    ).joinToString(" · ")
 
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = RodvarSurface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .border(1.dp, RodvarOutline, MaterialTheme.shapes.large)
-            .clickable(onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Bloque de fecha tipo calendario Dribbble
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = RodvarPrimaryContainer,
-                modifier = Modifier.size(54.dp)
+    Surface(shape = RoundedCornerShape(28.dp), color = RodvarSurface, modifier = modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 10.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(22.dp))
+                    .clickable(onClickLabel = "Ver la cita", onClick = onClick)
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
-                    modifier = Modifier.padding(4.dp)
+                    modifier = Modifier
+                        .width(72.dp)
+                        .heightIn(min = 82.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(RodvarNight)
+                        .padding(vertical = 8.dp)
                 ) {
                     Text(
-                        text = parsedDate?.format(DateTimeFormatter.ofPattern("MMM", Locale("es", "MX")))?.uppercase() ?: "HOY",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = RodvarPrimary
+                        time?.let(::clockText) ?: "—",
+                        style = MaterialTheme.typography.headlineSmall.copy(fontSize = 21.sp),
+                        color = Color.White,
+                        maxLines = 1
                     )
                     Text(
-                        text = parsedDate?.dayOfMonth?.toString() ?: "•",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = RodvarPrimary
+                        if (time == null) "sin hora" else if (time.hour < 12) "a.m." else "p.m.",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                        color = RodvarLed
                     )
                 }
-            }
 
-            Spacer(modifier = Modifier.width(14.dp))
-
-            // Información central de la Cita
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.weight(1f)) {
                     Text(
                         appointment.customerName,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.ExtraBold),
                         color = RodvarTextPrimary,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                }
-
-                val time = formatAppointmentTime(appointment.requestedTime)
-                Text(
-                    time ?: "Hora pendiente",
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = RodvarTextSecondary
-                )
-
-                val assignedResources = buildList {
-                    appointment.technicianName?.takeIf { it.isNotBlank() }?.let { add("Téc. $it") }
-                    appointment.serviceBayName?.takeIf { it.isNotBlank() }?.let { add("Bahía $it") }
-                }.joinToString(" · ")
-                if (assignedResources.isNotBlank()) {
                     Text(
-                        assignedResources,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1
+                        detail,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                        color = RodvarTextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                }
-
-                if (appointment.vehicleInfo != "No especificado") {
-                    Surface(
-                        shape = MaterialTheme.shapes.extraSmall,
-                        color = RodvarOutline.copy(alpha = 0.4f),
-                        modifier = Modifier.padding(top = 6.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Filled.DirectionsCar, contentDescription = null, tint = RodvarTextSecondary, modifier = Modifier.size(12.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                appointment.vehicleInfo,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = RodvarTextSecondary,
-                                maxLines = 1
-                            )
-                        }
+                    if (resources.isNotBlank()) {
+                        Text(
+                            resources,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
+                    Pill(
+                        appointmentStatusLabel(appointment.status),
+                        tone = appointmentStatusTone(appointment.status),
+                        icon = appointmentStatusIcon(appointment.status)
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
-
-            // Columna Derecha: Estado + Acciones WhatsApp/Llamada
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                StatusBadge(appointment.status, style)
-
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (!appointment.customerPhone.isNullOrBlank() && appointment.customerPhone != "N/A") {
-                        val cleanPhone = appointment.customerPhone.replace(Regex("[^0-9+]"), "")
-
-                        // Botón WhatsApp con fondo suave
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .background(RodvarEmerald.copy(alpha = 0.12f), CircleShape)
-                                .clickable {
-                                    val waUrl = PhoneUtils.buildWhatsAppUrl(appointment.customerPhone)
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(waUrl))
-                                    runCatching { context.startActivity(intent) }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "WhatsApp", tint = RodvarEmerald, modifier = Modifier.size(16.dp))
-                        }
-
-                        // Botón Llamada con fondo suave
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .background(RodvarPrimary.copy(alpha = 0.12f), CircleShape)
-                                .clickable {
-                                    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$cleanPhone"))
-                                    runCatching { context.startActivity(intent) }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Filled.Call, contentDescription = "Llamar", tint = RodvarPrimary, modifier = Modifier.size(16.dp))
-                        }
+            if (appointment.hasPhone) {
+                Surface(
+                    onClick = { context.openWhatsApp(appointment.customerPhone) },
+                    shape = RoundedCornerShape(18.dp),
+                    color = Tone.Green.container,
+                    contentColor = Tone.Green.content,
+                    modifier = Modifier.padding(start = 8.dp).size(52.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Outlined.Chat, contentDescription = "WhatsApp a ${appointment.customerName}")
                     }
                 }
             }

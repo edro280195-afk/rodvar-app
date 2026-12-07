@@ -8,7 +8,9 @@ import com.rodvarled.admin.data.repository.AppointmentsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 val APPOINTMENT_FILTERS = listOf("Todas", "Pendiente", "Confirmada", "Instalada", "Cancelada")
@@ -18,7 +20,9 @@ data class AppointmentsListUiState(
     val allAppointments: List<AppointmentSummary> = emptyList(),
     val filtered: List<AppointmentSummary> = emptyList(),
     val filter: String = "Todas",
-    val selectedDate: String? = null,
+    /** Día que se está viendo; null muestra todas las fechas. */
+    val selectedDate: String? = LocalDate.now().toString(),
+    val searching: Boolean = false,
     val query: String = "",
     val error: String? = null
 )
@@ -34,10 +38,7 @@ class AppointmentsListViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             repository.observeAppointments().collect { appointments ->
-                _uiState.value = _uiState.value.copy(
-                    allAppointments = appointments,
-                    filtered = applyFilters(appointments, _uiState.value.filter, _uiState.value.query, _uiState.value.selectedDate)
-                )
+                change { it.copy(allAppointments = appointments) }
             }
         }
         refresh()
@@ -45,47 +46,32 @@ class AppointmentsListViewModel @Inject constructor(
 
     fun refresh() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            _uiState.update { it.copy(isLoading = true, error = null) }
             repository.refresh()
-                .onFailure { _uiState.value = _uiState.value.copy(error = it.toUserMessage()) }
-            _uiState.value = _uiState.value.copy(isLoading = false)
+                .onFailure { error -> _uiState.update { it.copy(error = error.toUserMessage()) } }
+            _uiState.update { it.copy(isLoading = false) }
         }
     }
 
-    fun onFilterChange(filter: String) {
-        _uiState.value = _uiState.value.copy(
-            filter = filter,
-            filtered = applyFilters(_uiState.value.allAppointments, filter, _uiState.value.query, _uiState.value.selectedDate)
-        )
-    }
+    fun onFilterChange(filter: String) = change { it.copy(filter = filter) }
 
-    fun onQueryChange(query: String) {
-        _uiState.value = _uiState.value.copy(
-            query = query,
-            filtered = applyFilters(_uiState.value.allAppointments, _uiState.value.filter, query, _uiState.value.selectedDate)
-        )
-    }
+    fun onQueryChange(query: String) = change { it.copy(query = query) }
 
-    fun onDateChange(date: String?) {
-        val state = _uiState.value
-        _uiState.value = state.copy(
-            selectedDate = date,
-            filtered = applyFilters(state.allAppointments, state.filter, state.query, date)
-        )
-    }
+    fun onDateChange(date: String?) = change { it.copy(selectedDate = date) }
 
-    private fun applyFilters(list: List<AppointmentSummary>, filter: String, query: String, selectedDate: String?): List<AppointmentSummary> {
-        var result = if (filter == "Todas") list else list.filter { it.status == filter }
-        if (selectedDate != null) result = result.filter { it.requestedDate == selectedDate }
-        if (query.isNotBlank()) {
-            val q = query.trim().lowercase()
-            result = result.filter {
-                it.customerName.lowercase().contains(q)
-                    || it.customerPhone.contains(q)
-                    || it.technicianName?.lowercase()?.contains(q) == true
-                    || it.serviceBayName?.lowercase()?.contains(q) == true
-            }
+    fun openSearch() = change { it.copy(searching = true) }
+
+    fun closeSearch() = change { it.copy(searching = false, query = "", filter = "Todas") }
+
+    /** Muestra las citas sin confirmar de cualquier fecha. */
+    fun showPending() = change { it.copy(searching = true, query = "", filter = "Pendiente") }
+
+    private fun change(transform: (AppointmentsListUiState) -> AppointmentsListUiState) {
+        _uiState.update { current ->
+            val next = transform(current)
+            next.copy(
+                filtered = filterAgenda(next.allAppointments, next.selectedDate, next.searching, next.filter, next.query)
+            )
         }
-        return result.sortedWith(compareByDescending { it.requestedDate ?: "" })
     }
 }

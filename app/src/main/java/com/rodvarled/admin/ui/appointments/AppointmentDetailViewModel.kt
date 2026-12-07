@@ -19,7 +19,6 @@ data class AppointmentDetailUiState(
     val error: String? = null,
     val actionInProgress: Boolean = false,
     val whatsAppUrlToOpen: String? = null,
-    val deleted: Boolean = false,
     val snackbarMessage: String? = null
 )
 
@@ -35,6 +34,15 @@ class AppointmentDetailViewModel @Inject constructor(
     val uiState = _uiState.asStateFlow()
 
     init { load() }
+
+    /** Vuelve a pedir la cita sin mostrar el cargando (al regresar de otra pantalla). */
+    fun reload() {
+        if (_uiState.value.isLoading || _uiState.value.actionInProgress) return
+        viewModelScope.launch {
+            repository.getAppointment(appointmentId)
+                .onSuccess { _uiState.value = _uiState.value.copy(appointment = it, error = null) }
+        }
+    }
 
     fun load() {
         viewModelScope.launch {
@@ -90,35 +98,17 @@ class AppointmentDetailViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(actionInProgress = true)
             repository.sendItinerary(appointmentId)
                 .onSuccess {
-                    val message = buildConfirmationMessage(appointment, it.portalUrl)
+                    val message = buildConfirmationMessage(
+                        appointment.customerName, appointment.requestedDate, appointment.requestedTime, it.portalUrl
+                    )
                     val whatsAppUrl = PhoneUtils.buildWhatsAppUrl(appointment.customerPhone, message)
                     _uiState.value = _uiState.value.copy(actionInProgress = false, whatsAppUrlToOpen = whatsAppUrl)
-                    load()
+                    reload()
                 }
                 .onFailure {
                     _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = it.toUserMessage())
                 }
         }
-    }
-
-    private fun buildConfirmationMessage(appointment: AppointmentSummary, portalUrl: String): String {
-        val firstName = appointment.customerName.trim()
-            .substringBefore(' ')
-            .lowercase()
-            .replaceFirstChar { it.titlecase() }
-            .ifBlank { "cliente" }
-        val date = appointment.requestedDate
-            ?.let(::formatAppointmentDate)
-            ?.takeUnless { it == "Sin fecha" }
-        val time = formatAppointmentTime(appointment.requestedTime)
-        val schedule = when {
-            date != null && time != null -> " el $date a las $time"
-            date != null -> " el $date"
-            time != null -> " a las $time"
-            else -> ""
-        }
-
-        return "Hola, $firstName. Confirma tu cita Rodvar LED$schedule en este enlace:\n$portalUrl\nToca «Confirmar cita»."
     }
 
     fun consumeWhatsAppUrl() {
@@ -127,14 +117,5 @@ class AppointmentDetailViewModel @Inject constructor(
 
     fun consumeSnackbar() {
         _uiState.value = _uiState.value.copy(snackbarMessage = null)
-    }
-
-    fun delete() {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(actionInProgress = true)
-            repository.deleteAppointment(appointmentId)
-                .onSuccess { _uiState.value = _uiState.value.copy(actionInProgress = false, deleted = true) }
-                .onFailure { _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = it.toUserMessage()) }
-        }
     }
 }

@@ -76,13 +76,17 @@ fun MainScaffold(navController: NavHostController) {
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = RodvarBackground,
         bottomBar = {
+            // El menú solo se ve en las cinco pantallas principales; en las demás manda la tarea que se está haciendo.
+            val showTabs = currentRoute == null || bottomTabs.any { it.screen.route == currentRoute }
             Column {
                 // Avisa de fotos y videos que se están subiendo (o que fallaron) sin importar en qué pantalla estés.
-                MediaUploadBanner()
-                RodvarBottomBar(
-                    currentRoute = currentRoute,
-                    onSelect = { navController.navigateToTab(it) }
-                )
+                MediaUploadBanner(modifier = if (showTabs) Modifier else Modifier.navigationBarsPadding())
+                if (showTabs) {
+                    RodvarBottomBar(
+                        currentRoute = currentRoute,
+                        onSelect = { navController.navigateToTab(it) }
+                    )
+                }
             }
         }
     ) { padding ->

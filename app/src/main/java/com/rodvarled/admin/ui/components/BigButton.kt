@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,6 +48,16 @@ import com.rodvarled.admin.ui.theme.RodvarNight
 import com.rodvarled.admin.ui.theme.RodvarNightBorder
 import com.rodvarled.admin.ui.theme.RodvarPrimary
 import com.rodvarled.admin.ui.theme.RodvarSecondary
+import com.rodvarled.admin.ui.theme.RodvarOnRedContainer
+import com.rodvarled.admin.ui.theme.RodvarOutline
+import com.rodvarled.admin.ui.theme.RodvarPrimaryContainer
+import com.rodvarled.admin.ui.theme.RodvarPrimaryDark
+import com.rodvarled.admin.ui.theme.RodvarRed
+import com.rodvarled.admin.ui.theme.RodvarRedContainer
+import com.rodvarled.admin.ui.theme.RodvarSurface
+import com.rodvarled.admin.ui.theme.RodvarSurfaceVariant
+import com.rodvarled.admin.ui.theme.RodvarTextPrimary
+import com.rodvarled.admin.ui.theme.RodvarTextSecondary
 
 /** Halo que late alrededor del botón principal: "sigue la luz". */
 @Composable
@@ -80,9 +91,9 @@ fun Modifier.pressScale(interactionSource: InteractionSource): Modifier {
     }
 }
 
-enum class BigButtonStyle { Primary, Money, Led, DarkOutline }
+enum class BigButtonStyle { Primary, Money, Led, DarkOutline, Soft, White, Ghost, GhostDanger, Danger, DangerSolid }
 
-/** Botón grande con icono y palabra. */
+/** Botón grande con icono y palabra. Con `height` menor a 60 se usa como botón secundario. */
 @Composable
 fun BigButton(
     text: String,
@@ -91,26 +102,43 @@ fun BigButton(
     icon: ImageVector? = null,
     style: BigButtonStyle = BigButtonStyle.Primary,
     enabled: Boolean = true,
-    loading: Boolean = false
+    loading: Boolean = false,
+    height: Dp = 64.dp
 ) {
-    val corner = 24.dp
+    val large = height >= 60.dp
+    val corner = if (large) 24.dp else 18.dp
     val interaction = remember { MutableInteractionSource() }
     val container = when (style) {
         BigButtonStyle.Primary -> RodvarPrimary
         BigButtonStyle.Money -> RodvarSecondary
         BigButtonStyle.Led -> RodvarLed
-        BigButtonStyle.DarkOutline -> Color.Transparent
+        BigButtonStyle.Soft -> RodvarPrimaryContainer
+        BigButtonStyle.White -> RodvarSurface
+        BigButtonStyle.DangerSolid -> RodvarRed
+        BigButtonStyle.Danger -> RodvarRedContainer
+        BigButtonStyle.DarkOutline, BigButtonStyle.Ghost, BigButtonStyle.GhostDanger -> Color.Transparent
     }
-    val content = if (style == BigButtonStyle.Led) RodvarNight else Color.White
+    val content = when (style) {
+        BigButtonStyle.Led -> RodvarNight
+        BigButtonStyle.Soft, BigButtonStyle.Ghost -> RodvarPrimaryDark
+        BigButtonStyle.White -> RodvarTextPrimary
+        BigButtonStyle.Danger, BigButtonStyle.GhostDanger -> RodvarOnRedContainer
+        else -> Color.White
+    }
     val glowing = enabled && (style == BigButtonStyle.Primary || style == BigButtonStyle.Led)
+    val border = when (style) {
+        BigButtonStyle.DarkOutline -> BorderStroke(2.dp, RodvarNightBorder)
+        BigButtonStyle.White -> BorderStroke(2.dp, RodvarOutline)
+        else -> null
+    }
 
     Surface(
         onClick = onClick,
         enabled = enabled && !loading,
         shape = RoundedCornerShape(corner),
-        color = container,
-        contentColor = content,
-        border = if (style == BigButtonStyle.DarkOutline) BorderStroke(2.dp, RodvarNightBorder) else null,
+        color = if (enabled || container == Color.Transparent) container else RodvarSurfaceVariant,
+        contentColor = if (enabled) content else RodvarTextSecondary,
+        border = border,
         interactionSource = interaction,
         modifier = modifier
             .fillMaxWidth()
@@ -120,18 +148,21 @@ fun BigButton(
         Row(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.heightIn(min = 64.dp).padding(horizontal = 18.dp, vertical = 8.dp)
+            modifier = Modifier.heightIn(min = height).padding(horizontal = 18.dp, vertical = if (large) 8.dp else 4.dp)
         ) {
             if (loading) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp), color = content, strokeWidth = 3.dp)
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), color = LocalContentColor.current, strokeWidth = 3.dp)
                 Spacer(Modifier.width(12.dp))
             } else if (icon != null) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(26.dp))
+                Icon(icon, contentDescription = null, modifier = Modifier.size(if (large) 26.dp else 20.dp))
                 Spacer(Modifier.width(10.dp))
             }
             Text(
                 text,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, fontWeight = FontWeight.ExtraBold),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = if (large) 19.sp else 16.sp,
+                    fontWeight = FontWeight.ExtraBold
+                ),
                 textAlign = TextAlign.Center
             )
         }
