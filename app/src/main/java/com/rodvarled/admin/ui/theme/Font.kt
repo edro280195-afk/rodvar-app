@@ -12,14 +12,25 @@ private val fontProvider = GoogleFont.Provider(
     certificates = R.array.com_google_android_gms_fonts_certs
 )
 
-private val manrope = GoogleFont("Manrope")
+private val outfit = GoogleFont("Outfit")
+private val figtree = GoogleFont("Figtree")
 
-// Fuente de marca (geométrica, técnica) descargada vía Google Play Services;
-// si el proveedor no está disponible, Compose cae de vuelta a la fuente del
-// sistema sin bloquear el render.
-val ManropeFontFamily = FontFamily(
-    Font(googleFont = manrope, fontProvider = fontProvider, weight = FontWeight.Normal),
-    Font(googleFont = manrope, fontProvider = fontProvider, weight = FontWeight.SemiBold),
-    Font(googleFont = manrope, fontProvider = fontProvider, weight = FontWeight.Bold),
-    Font(googleFont = manrope, fontProvider = fontProvider, weight = FontWeight.ExtraBold),
+// Se descargan vía Google Play Services; si el proveedor no está disponible,
+// Compose usa la fuente del sistema sin bloquear la pantalla.
+
+/** Títulos y números grandes. */
+val OutfitFontFamily = FontFamily(
+    Font(googleFont = outfit, fontProvider = fontProvider, weight = FontWeight.Medium),
+    Font(googleFont = outfit, fontProvider = fontProvider, weight = FontWeight.SemiBold),
+    Font(googleFont = outfit, fontProvider = fontProvider, weight = FontWeight.Bold),
+    Font(googleFont = outfit, fontProvider = fontProvider, weight = FontWeight.ExtraBold),
+)
+
+/** Texto corrido, botones y etiquetas. */
+val FigtreeFontFamily = FontFamily(
+    Font(googleFont = figtree, fontProvider = fontProvider, weight = FontWeight.Normal),
+    Font(googleFont = figtree, fontProvider = fontProvider, weight = FontWeight.Medium),
+    Font(googleFont = figtree, fontProvider = fontProvider, weight = FontWeight.SemiBold),
+    Font(googleFont = figtree, fontProvider = fontProvider, weight = FontWeight.Bold),
+    Font(googleFont = figtree, fontProvider = fontProvider, weight = FontWeight.ExtraBold),
 )

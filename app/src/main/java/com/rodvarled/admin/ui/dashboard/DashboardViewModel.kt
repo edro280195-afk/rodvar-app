@@ -11,15 +11,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import java.time.LocalDate
+import java.time.LocalDateTime
 import javax.inject.Inject
 
 data class DashboardUiState(
     val isLoading: Boolean = true,
     val userName: String = "",
-    val todayAppointments: List<AppointmentSummary> = emptyList(),
+    val featured: FeaturedAppointment? = null,
+    val otherToday: List<AppointmentSummary> = emptyList(),
     val pendingCount: Int = 0,
-    val confirmedCount: Int = 0,
     val lowStockCount: Int = 0,
     val error: String? = null
 )
@@ -34,19 +34,16 @@ class DashboardViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(DashboardUiState(userName = authRepository.userName))
     val uiState = _uiState.asStateFlow()
 
+    private var appointments: List<AppointmentSummary> = emptyList()
+
     init {
         viewModelScope.launch {
             appointmentsRepository.observeAppointments()
-                .combine(catalogRepository.observeLowStock()) { appointments, lowStock -> appointments to lowStock }
-                .collect { (appointments, lowStock) ->
-                    val today = LocalDate.now().toString()
-                    _uiState.value = _uiState.value.copy(
-                        todayAppointments = appointments.filter { it.requestedDate == today }
-                            .sortedBy { it.requestedTime ?: "" },
-                        pendingCount = appointments.count { it.status == "Pendiente" },
-                        confirmedCount = appointments.count { it.status == "Confirmada" },
-                        lowStockCount = lowStock.size
-                    )
+                .combine(catalogRepository.observeLowStock()) { list, lowStock -> list to lowStock }
+                .collect { (list, lowStock) ->
+                    appointments = list
+                    _uiState.value = _uiState.value.copy(lowStockCount = lowStock.size)
+                    publishAppointments()
                 }
         }
         refresh()
@@ -61,6 +58,24 @@ class DashboardViewModel @Inject constructor(
                 isLoading = false,
                 error = result.exceptionOrNull()?.let { "No se pudo actualizar. Mostrando datos guardados." }
             )
+            // La hora cambió aunque los datos no: se vuelve a elegir la siguiente cita.
+            publishAppointments()
         }
+    }
+
+    private fun publishAppointments() {
+        val now = LocalDateTime.now()
+        val today = now.toLocalDate().toString()
+        val featured = pickFeaturedAppointment(appointments, now)
+
+        _uiState.value = _uiState.value.copy(
+            featured = featured,
+            otherToday = appointments
+                .filter { it.requestedDate == today && it.id != featured?.appointment?.id }
+                .sortedBy { it.requestedTime ?: "" },
+            pendingCount = appointments.count {
+                it.status == "Pendiente" && (it.requestedDate == null || it.requestedDate >= today)
+            }
+        )
     }
 }

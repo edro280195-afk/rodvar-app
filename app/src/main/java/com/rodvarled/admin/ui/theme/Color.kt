@@ -2,31 +2,44 @@ package com.rodvarled.admin.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Paleta de Marca Rodvar LED - Modo Claro Moderno (Estilo Dribbble & Pinterest)
-val RodvarPrimary = Color(0xFF2563EB)         // Azul Real vibrante profesional
-val RodvarPrimaryDark = Color(0xFF1E40AF)     // Azul Marino Profundo
-val RodvarPrimaryContainer = Color(0xFFEFF6FF)// Fondo píldora azul claro
-val RodvarOnPrimaryContainer = Color(0xFF1E40AF)
+// Paleta de marca Rodvar LED: pantallas claras, azul noche para lo destacado y azul LED del logo.
+// Los colores significan siempre lo mismo: azul avanza, verde es dinero o listo,
+// ámbar falta algo y rojo borra o cancela.
+val RodvarPrimary = Color(0xFF2149E8)         // Azul de "siguiente paso"
+val RodvarPrimaryDark = Color(0xFF1A37B8)
+val RodvarPrimaryContainer = Color(0xFFE2E8FF)
+val RodvarOnPrimaryContainer = Color(0xFF1A37B8)
 
-val RodvarSecondary = Color(0xFF059669)       // Verde Esmeralda (Confirmada / Éxito)
-val RodvarSecondaryContainer = Color(0xFFECFDF5)
-val RodvarOnSecondaryContainer = Color(0xFF065F46)
+val RodvarSecondary = Color(0xFF0A7A4A)       // Verde (dinero / listo)
+val RodvarSecondaryContainer = Color(0xFFD8F3E5)
+val RodvarOnSecondaryContainer = Color(0xFF07603A)
 
-val RodvarAmber = Color(0xFFD97706)           // Ámbar Cálido (Pendiente / Borrador)
-val RodvarAmberContainer = Color(0xFFFFFBEB)
+val RodvarAmber = Color(0xFF9A5B00)           // Ámbar (falta algo)
+val RodvarAmberContainer = Color(0xFFFFE9B3)
+val RodvarOnAmberContainer = Color(0xFF7A4800)
 
-val RodvarRed = Color(0xFFDC2626)             // Rojo Carmesí (Cancelada / Alerta)
-val RodvarRedContainer = Color(0xFFFEF2F2)
+val RodvarRed = Color(0xFFB91F1F)             // Rojo (borrar / alerta)
+val RodvarRedContainer = Color(0xFFFFE1DE)
+val RodvarOnRedContainer = Color(0xFF951616)
 
-val RodvarBackground = Color(0xFFF8FAFC)      // Fondo suave Off-White / Light Slate
-val RodvarSurface = Color(0xFFFFFFFF)         // Tarjetas en blanco puro
-val RodvarSurfaceVariant = Color(0xFFF1F5F9)  // Contenedores secundarios
-val RodvarOutline = Color(0xFFE2E8F0)         // Bordes finos y limpios
-val RodvarOutlineVariant = Color(0xFFCBD5E1)
+val RodvarBackground = Color(0xFFEEF2FA)
+val RodvarSurface = Color(0xFFFFFFFF)
+val RodvarSurfaceVariant = Color(0xFFE5E9F3)
+val RodvarOutline = Color(0xFFD9E0EF)
+val RodvarOutlineVariant = Color(0xFFC3CCE0)
 
-val RodvarTextPrimary = Color(0xFF0F172A)     // Slate muy oscuro (títulos)
-val RodvarTextSecondary = Color(0xFF64748B)   // Slate medio (subtítulos y cuerpo)
-val RodvarTextMuted = Color(0xFF94A3B8)       // Slate claro (fechas / etiquetas secundarias)
+val RodvarTextPrimary = Color(0xFF0D1530)
+val RodvarTextSecondary = Color(0xFF4B5672)
+val RodvarTextMuted = Color(0xFF7E89A6)
+
+// Superficies "de noche" y luz LED
+val RodvarNight = Color(0xFF080E1F)
+val RodvarNightDeep = Color(0xFF04070F)
+val RodvarNightRaised = Color(0xFF141F3D)
+val RodvarNightField = Color(0xFF101A33)
+val RodvarNightBorder = Color(0xFF35446F)
+val RodvarLed = Color(0xFF6FE3FF)
+val RodvarOnNightMuted = Color(0xFFB9C6EA)
 
 // Compatibilidad con referencias previas
 val RodvarBlue = RodvarPrimary

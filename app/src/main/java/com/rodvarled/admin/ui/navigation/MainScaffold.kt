@@ -1,60 +1,71 @@
 package com.rodvarled.admin.ui.navigation
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
-import com.rodvarled.admin.ui.media.MediaUploadBanner
 import androidx.navigation.compose.currentBackStackEntryAsState
-import com.rodvarled.admin.ui.theme.RodvarOutline
-import com.rodvarled.admin.ui.theme.RodvarPrimary
-import com.rodvarled.admin.ui.theme.RodvarPrimaryContainer
-import com.rodvarled.admin.ui.theme.RodvarSurface
-import com.rodvarled.admin.ui.theme.RodvarTextSecondary
+import com.rodvarled.admin.ui.media.MediaUploadBanner
+import com.rodvarled.admin.ui.theme.RodvarBackground
+import com.rodvarled.admin.ui.theme.RodvarLed
+import com.rodvarled.admin.ui.theme.RodvarNight
 
 private data class BottomTab(
     val screen: Screen,
     val label: String,
-    val filledIcon: ImageVector,
-    val outlinedIcon: ImageVector
+    val icon: ImageVector
 )
 
 private val bottomTabs = listOf(
-    BottomTab(Screen.Dashboard, "Inicio", Icons.Filled.Dashboard, Icons.Outlined.Dashboard),
-    BottomTab(Screen.AppointmentsList, "Citas", Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
-    BottomTab(Screen.CustomersList, "Clientes", Icons.Filled.People, Icons.Outlined.People),
-    BottomTab(Screen.InventoryList, "Inventario", Icons.Filled.Inventory2, Icons.Outlined.Inventory2),
-    BottomTab(Screen.More, "Más", Icons.Filled.MoreHoriz, Icons.Outlined.MoreHoriz)
+    BottomTab(Screen.Dashboard, "Inicio", Icons.Outlined.Home),
+    BottomTab(Screen.AppointmentsList, "Citas", Icons.Outlined.CalendarMonth),
+    BottomTab(Screen.CustomersList, "Clientes", Icons.Outlined.People),
+    BottomTab(Screen.InventoryList, "Focos", Icons.Outlined.Lightbulb),
+    BottomTab(Screen.More, "Más", Icons.Outlined.GridView)
 )
+
+private val UnselectedTab = Color(0xFFC3CCE6)
+
+/** Cambia de pestaña conservando lo que se estaba viendo en cada una. */
+fun NavHostController.navigateToTab(screen: Screen) {
+    navigate(screen.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
 
 @Composable
 fun MainScaffold(navController: NavHostController) {
@@ -63,46 +74,59 @@ fun MainScaffold(navController: NavHostController) {
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = RodvarBackground,
         bottomBar = {
             Column {
                 // Avisa de fotos y videos que se están subiendo (o que fallaron) sin importar en qué pantalla estés.
                 MediaUploadBanner()
-                Box(Modifier.fillMaxWidth().height(1.dp).background(RodvarOutline))
-                NavigationBar(
-                    containerColor = RodvarSurface,
-                    tonalElevation = 8.dp
-                ) {
-                    bottomTabs.forEach { tab ->
-                        val selected = currentRoute == tab.screen.route
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                navController.navigate(tab.screen.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = { Icon(if (selected) tab.filledIcon else tab.outlinedIcon, contentDescription = tab.label) },
-                            label = {
-                                Text(
-                                    tab.label,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = RodvarPrimary,
-                                selectedTextColor = RodvarPrimary,
-                                unselectedIconColor = RodvarTextSecondary,
-                                unselectedTextColor = RodvarTextSecondary,
-                                indicatorColor = RodvarPrimaryContainer
-                            )
-                        )
-                    }
-                }
+                RodvarBottomBar(
+                    currentRoute = currentRoute,
+                    onSelect = { navController.navigateToTab(it) }
+                )
             }
         }
     ) { padding ->
-        RodvarNavHost(navController = navController, modifier = Modifier.padding(padding))
+        RodvarNavHost(
+            navController = navController,
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding)
+        )
+    }
+}
+
+/** Menú de abajo: píldora oscura flotante con la pestaña actual encendida. */
+@Composable
+fun RodvarBottomBar(currentRoute: String?, onSelect: (Screen) -> Unit) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(RodvarBackground)
+            .navigationBarsPadding()
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
+            .clip(RoundedCornerShape(30.dp))
+            .background(RodvarNight)
+            .padding(7.dp)
+            .selectableGroup()
+    ) {
+        bottomTabs.forEach { tab ->
+            val selected = currentRoute == tab.screen.route
+            val container by animateColorAsState(if (selected) RodvarLed else Color.Transparent, label = "pestaña")
+            val content = if (selected) RodvarNight else UnselectedTab
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(23.dp))
+                    .background(container)
+                    .selectable(selected = selected, role = Role.Tab) { onSelect(tab.screen) }
+                    .heightIn(min = 56.dp)
+                    .padding(vertical = 6.dp)
+            ) {
+                Icon(tab.icon, contentDescription = null, tint = content, modifier = Modifier.size(25.dp))
+                Text(tab.label, style = MaterialTheme.typography.labelMedium, color = content, maxLines = 1)
+            }
+        }
     }
 }

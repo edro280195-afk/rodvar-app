@@ -1,9 +1,12 @@
 package com.rodvarled.admin.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 private val LightColorScheme = lightColorScheme(
     primary = RodvarPrimary,
@@ -17,11 +20,11 @@ private val LightColorScheme = lightColorScheme(
     tertiary = RodvarAmber,
     onTertiary = Color.White,
     tertiaryContainer = RodvarAmberContainer,
-    onTertiaryContainer = RodvarAmber,
+    onTertiaryContainer = RodvarOnAmberContainer,
     error = RodvarRed,
     onError = Color.White,
     errorContainer = RodvarRedContainer,
-    onErrorContainer = RodvarRed,
+    onErrorContainer = RodvarOnRedContainer,
     background = RodvarBackground,
     onBackground = RodvarTextPrimary,
     surface = RodvarSurface,
@@ -35,6 +38,15 @@ private val LightColorScheme = lightColorScheme(
     surfaceContainerLow = RodvarBackground,
 )
 
+// Esquinas grandes y redondas en toda la app.
+private val RodvarShapes = Shapes(
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(30.dp),
+)
+
 @Composable
 fun RodvarTheme(
     darkTheme: Boolean = false, // Forzado a la nueva línea de diseño clara limpia según preferencia explícita
@@ -43,6 +55,7 @@ fun RodvarTheme(
     MaterialTheme(
         colorScheme = LightColorScheme,
         typography = Typography,
+        shapes = RodvarShapes,
         content = content
     )
 }

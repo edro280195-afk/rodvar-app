@@ -104,7 +104,7 @@ fun InventoryListScreen(navController: NavHostController, viewModel: InventoryLi
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Inventario de Focos LED", fontWeight = FontWeight.Bold) },
+                title = { Text("Mis focos", fontWeight = FontWeight.Bold) },
                 actions = {
                     TextButton(onClick = { navController.navigate(Screen.ReceiveStock.create()) }) {
                         Icon(Icons.Filled.Inventory2, contentDescription = null, modifier = Modifier.size(18.dp))
