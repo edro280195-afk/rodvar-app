@@ -71,4 +71,5 @@ sealed class Screen(val route: String) {
     object Gallery : Screen("gallery")
     object Profile : Screen("profile")
     object Reports : Screen("reports")
+    object ServiceFee : Screen("service-fee")
 }

@@ -87,7 +87,8 @@ fun VehicleSearchField(
     onQueryChange: (String) -> Unit,
     onSelect: (VehicleSearchHit) -> Unit,
     onClear: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    label: String = "¿Qué carro es? (opcional)"
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val selected = state.selected
@@ -103,7 +104,7 @@ fun VehicleSearchField(
             BigField(
                 value = state.query,
                 onValueChange = onQueryChange,
-                label = "¿Qué carro es? (opcional)",
+                label = label,
                 placeholder = "Ejemplo: Civic 2018",
                 icon = Icons.Outlined.DirectionsCar,
                 trailing = if (state.isSearching) {

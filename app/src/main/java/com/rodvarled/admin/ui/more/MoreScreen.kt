@@ -1,128 +1,125 @@
 package com.rodvarled.admin.ui.more
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Assessment
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.RateReview
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.LocalOffer
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.RequestQuote
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.hilt.navigation.compose.hiltViewModel
-import com.rodvarled.admin.ui.components.MoneyField
-import com.rodvarled.admin.ui.components.formatMoney
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavHostController
-import com.rodvarled.admin.ui.components.IconBadge
-import com.rodvarled.admin.ui.components.RodvarListRow
+import com.rodvarled.admin.ui.components.IconTile
+import com.rodvarled.admin.ui.components.ListCard
+import com.rodvarled.admin.ui.components.ScreenHeader
+import com.rodvarled.admin.ui.components.Tone
+import com.rodvarled.admin.ui.components.formatMoney
 import com.rodvarled.admin.ui.navigation.Screen
-import com.rodvarled.admin.ui.theme.RodvarPrimary
+import com.rodvarled.admin.ui.theme.RodvarSurface
+import com.rodvarled.admin.ui.theme.RodvarTextPrimary
+import com.rodvarled.admin.ui.theme.RodvarTextSecondary
 
-private data class MoreItem(val label: String, val subtitle: String, val icon: ImageVector, val screen: Screen)
+private data class MenuTile(val title: String, val subtitle: String, val icon: ImageVector, val tone: Tone, val route: String)
 
-private val moreItems = listOf(
-    MoreItem("Instalación Directa", "Registra un trabajo terminado al instante", Icons.Filled.Build, Screen.DirectInstallation),
-    MoreItem("Garantías Digitales", "Certificados con código QR y validación", Icons.Filled.Verified, Screen.WarrantiesList),
-    MoreItem("Cotizaciones", "Borradores e itinerarios para clientes", Icons.AutoMirrored.Filled.ReceiptLong, Screen.QuotesList),
-    MoreItem("Compatibilidad de Focos", "Consulta de sockets (H11, 9005, H4)", Icons.Filled.Tune, Screen.Compatibility),
-    MoreItem("Reseñas de Clientes", "Calificaciones y retroalimentación", Icons.Filled.RateReview, Screen.Reviews),
-    MoreItem("Galería de Fotos", "Evidencia de trabajos de iluminación LED", Icons.Filled.PhotoLibrary, Screen.Gallery),
-    MoreItem("Reportes del negocio", "Ventas, descuentos y productos con mayor movimiento", Icons.Filled.Assessment, Screen.Reports),
-    MoreItem("Perfil y Ajustes", "Biometría, sesión y notificaciones FCM", Icons.Filled.Person, Screen.Profile)
-)
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoreScreen(
     navController: NavHostController,
     serviceFeeViewModel: ServiceFeeViewModel = hiltViewModel()
 ) {
     val feeState by serviceFeeViewModel.uiState.collectAsState()
-    var showFeeDialog by remember { mutableStateOf(false) }
-
-    if (showFeeDialog) {
-        AlertDialog(
-            onDismissRequest = { if (!feeState.isSaving) showFeeDialog = false },
-            title = { Text("Tarifa de revisión a domicilio") },
-            text = {
-                MoneyField(
-                    value = feeState.draft,
-                    onValueChange = serviceFeeViewModel::onDraftChange,
-                    label = "Costo de la revisión",
-                    supportingText = feeState.error
-                        ?: "Es el costo cuando no se instala nada. Se avisa en el WhatsApp, el portal del cliente y el sitio web."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = { serviceFeeViewModel.save { showFeeDialog = false } },
-                    enabled = !feeState.isSaving
-                ) {
-                    if (feeState.isSaving) CircularProgressIndicator(modifier = Modifier.padding(2.dp), strokeWidth = 2.dp)
-                    else Text("Guardar")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showFeeDialog = false }, enabled = !feeState.isSaving) { Text("Cancelar") }
-            }
-        )
+    // Al regresar de cambiar el precio, el cuadro muestra el nuevo.
+    LifecycleResumeEffect(Unit) {
+        serviceFeeViewModel.load()
+        onPauseOrDispose { }
     }
+    MoreContent(
+        fee = feeState.fee.takeIf { feeState.isLoaded },
+        onOpen = { navController.navigate(it) }
+    )
+}
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Más Opciones", fontWeight = FontWeight.Bold) }) }) { padding ->
-        LazyColumn(
-            modifier = Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(vertical = 12.dp, horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+@Composable
+fun MoreContent(fee: Double?, onOpen: (String) -> Unit) {
+    val tiles = listOf(
+        MenuTile("Cotizaciones", "Precios que mandé", Icons.Outlined.RequestQuote, Tone.Blue, Screen.QuotesList.route),
+        MenuTile("Garantías", "Certificados", Icons.Outlined.VerifiedUser, Tone.Green, Screen.WarrantiesList.route),
+        MenuTile("¿Qué foco lleva?", "Busca por carro", Icons.Outlined.DirectionsCar, Tone.Amber, Screen.Compatibility.route),
+        MenuTile("Cobrar sin cita", "Llegó de pronto", Icons.Outlined.Payments, Tone.Green, Screen.DirectInstallation.route),
+        MenuTile("Mis ganancias", "Cuánto gané", Icons.Outlined.BarChart, Tone.Green, Screen.Reports.route),
+        MenuTile("Reseñas", "Lo que opinan", Icons.Outlined.StarOutline, Tone.Amber, Screen.Reviews.route),
+        MenuTile("Fotos de tu página", "Lo que ven los clientes", Icons.Outlined.Image, Tone.Blue, Screen.Gallery.route),
+        MenuTile(
+            "Precio de revisión",
+            fee?.let { "${formatMoney(it)} a domicilio" } ?: "Visita a domicilio",
+            Icons.Outlined.LocalOffer, Tone.Blue, Screen.ServiceFee.route
+        )
+    )
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader("Más cosas")
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 16.dp)
         ) {
-            item {
-                RodvarListRow(
-                    onClick = {
-                        serviceFeeViewModel.startEditing()
-                        showFeeDialog = true
-                    },
-                    leading = { IconBadge(Icons.Filled.Payments, accent = RodvarPrimary) },
-                    headline = { Text("Tarifa de revisión", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)) },
-                    supporting = {
-                        Text(
-                            if (feeState.isLoading) "Consultando…" else "Hoy: ${formatMoney(feeState.fee)} · se avisa al cliente en WhatsApp, portal y web",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                )
+            tiles.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    pair.forEach { tile -> MenuCard(tile, { onOpen(tile.route) }, Modifier.weight(1f)) }
+                }
             }
-            items(moreItems) { item ->
-                RodvarListRow(
-                    onClick = { navController.navigate(item.screen.route) },
-                    leading = { IconBadge(item.icon, accent = RodvarPrimary) },
-                    headline = { Text(item.label, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)) },
-                    supporting = { Text(item.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                )
+            ListCard(
+                title = "Mis ajustes",
+                subtitle = "Huella, avisos y cerrar sesión",
+                onClick = { onOpen(Screen.Profile.route) },
+                leading = { IconTile(Icons.Outlined.Person, tone = Tone.Gray, size = 46.dp) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun MenuCard(tile: MenuTile, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(28.dp),
+        color = RodvarSurface,
+        contentColor = RodvarTextPrimary,
+        modifier = modifier
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 118.dp).padding(13.dp)
+        ) {
+            IconTile(tile.icon, tone = tile.tone, size = 44.dp)
+            Column {
+                Text(tile.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), maxLines = 1)
+                Text(tile.subtitle, style = MaterialTheme.typography.bodySmall, color = RodvarTextSecondary, maxLines = 1)
             }
         }
     }

@@ -29,6 +29,7 @@ import com.rodvarled.admin.ui.inventory.ProductFormScreen
 import com.rodvarled.admin.ui.inventory.StockEntryScreen
 import com.rodvarled.admin.ui.media.InstallationMediaScreen
 import com.rodvarled.admin.ui.more.MoreScreen
+import com.rodvarled.admin.ui.more.ServiceFeeScreen
 import com.rodvarled.admin.ui.profile.ProfileScreen
 import com.rodvarled.admin.ui.quotes.QuoteDetailScreen
 import com.rodvarled.admin.ui.quotes.QuotesListScreen
@@ -189,6 +190,9 @@ fun RodvarNavHost(navController: NavHostController, modifier: Modifier = Modifie
         }
         composable(Screen.Reports.route) {
             ReportsScreen(navController = navController)
+        }
+        composable(Screen.ServiceFee.route) {
+            ServiceFeeScreen(navController = navController)
         }
     }
 }

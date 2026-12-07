@@ -11,16 +11,30 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-val QUOTE_FILTERS = listOf("Todas", "Draft", "Pendiente", "Aprobada", "Rechazada", "Agendado", "Instalado", "Cancelado")
-
 data class QuotesListUiState(
     val isLoading: Boolean = true,
     val all: List<QuoteSummary> = emptyList(),
-    val filtered: List<QuoteSummary> = emptyList(),
-    val filter: String = "Todas",
+    /** Null es "Todas". */
+    val filter: QuoteStatus? = null,
     val query: String = "",
     val error: String? = null
-)
+) {
+    /** Solo se ofrecen los filtros que tienen algo (y el que esté puesto). */
+    val filters: List<QuoteStatus>
+        get() {
+            val present = all.map { quoteStatus(it.status) }.toSet()
+            return QuoteStatus.entries.filter { it in present || it == filter }
+        }
+
+    val filtered: List<QuoteSummary>
+        get() {
+            val q = query.trim()
+            return all.filter { quote ->
+                (filter == null || quoteStatus(quote.status) == filter) &&
+                    (q.isEmpty() || quote.customerName.contains(q, ignoreCase = true) || quote.folio.contains(q, ignoreCase = true))
+            }
+        }
+}
 
 @HiltViewModel
 class QuotesListViewModel @Inject constructor(
@@ -30,31 +44,21 @@ class QuotesListViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(QuotesListUiState())
     val uiState = _uiState.asStateFlow()
 
-    init { refresh() }
-
+    /** La pantalla la llama cada vez que vuelve a verse. */
     fun refresh() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             repository.getQuotes()
-                .onSuccess { _uiState.value = _uiState.value.copy(isLoading = false, all = it, filtered = applyFilters(it)) }
+                .onSuccess { _uiState.value = _uiState.value.copy(isLoading = false, all = it) }
                 .onFailure { _uiState.value = _uiState.value.copy(isLoading = false, error = it.toUserMessage()) }
         }
     }
 
-    fun onFilterChange(filter: String) {
-        _uiState.value = _uiState.value.copy(filter = filter, filtered = applyFilters(_uiState.value.all, filter))
+    fun onFilterChange(filter: QuoteStatus?) {
+        _uiState.value = _uiState.value.copy(filter = filter)
     }
 
     fun onQueryChange(query: String) {
-        _uiState.value = _uiState.value.copy(query = query, filtered = applyFilters(_uiState.value.all, query = query))
-    }
-
-    private fun applyFilters(list: List<QuoteSummary>, filter: String = _uiState.value.filter, query: String = _uiState.value.query): List<QuoteSummary> {
-        var result = if (filter == "Todas") list else list.filter { it.status == filter }
-        if (query.isNotBlank()) {
-            val q = query.trim().lowercase()
-            result = result.filter { it.customerName.lowercase().contains(q) || it.folio.lowercase().contains(q) }
-        }
-        return result
+        _uiState.value = _uiState.value.copy(query = query)
     }
 }

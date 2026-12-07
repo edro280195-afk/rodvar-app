@@ -8,6 +8,7 @@ import com.rodvarled.admin.core.util.toUserMessage
 import com.rodvarled.admin.data.remote.dto.QuoteItemDetail
 import com.rodvarled.admin.data.remote.dto.QuoteSummary
 import com.rodvarled.admin.data.repository.QuotesRepository
+import com.rodvarled.admin.ui.components.formatMoney
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,23 +36,33 @@ class QuoteDetailViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(QuoteDetailUiState())
     val uiState = _uiState.asStateFlow()
 
-    init { load() }
-
+    /** Si ya hay datos en pantalla se actualizan por debajo (al regresar de agendar). */
     fun load() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            val hasData = _uiState.value.quote != null
+            _uiState.value = _uiState.value.copy(isLoading = !hasData, error = null)
             repository.getQuote(quoteId)
                 .onSuccess { quote -> _uiState.value = _uiState.value.copy(isLoading = false, quote = quote) }
-                .onFailure { _uiState.value = _uiState.value.copy(isLoading = false, error = it.toUserMessage()) }
+                .onFailure {
+                    _uiState.value = if (hasData) {
+                        _uiState.value.copy(isLoading = false, snackbarMessage = it.toUserMessage())
+                    } else {
+                        _uiState.value.copy(isLoading = false, error = it.toUserMessage())
+                    }
+                }
             repository.getItems(quoteId).onSuccess { _uiState.value = _uiState.value.copy(items = it) }
         }
     }
 
     fun updateStatus(status: String) {
+        if (_uiState.value.actionInProgress) return
+        _uiState.value = _uiState.value.copy(actionInProgress = true)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(actionInProgress = true)
             repository.updateStatus(quoteId, status)
-                .onSuccess { load(); _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = "Cotización actualizada.") }
+                .onSuccess {
+                    _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = "Cotización actualizada.")
+                    load()
+                }
                 .onFailure { _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = it.toUserMessage()) }
         }
     }
@@ -59,19 +70,18 @@ class QuoteDetailViewModel @Inject constructor(
     fun shareForApproval() {
         val quote = _uiState.value.quote ?: return
         if (_uiState.value.actionInProgress) return
+        _uiState.value = _uiState.value.copy(actionInProgress = true)
 
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(actionInProgress = true)
             repository.share(quoteId)
                 .onSuccess { shared ->
                     val firstName = shared.customerName.trim().substringBefore(' ')
                         .lowercase().replaceFirstChar { it.titlecase() }.ifBlank { "cliente" }
-                    val message = "Hola, $firstName. Revisa y aprueba la cotización ${shared.folio} por $${"%.2f".format(shared.total)} aquí:\n${shared.portalUrl}"
+                    val message = "Hola, $firstName. Revisa y aprueba la cotización ${shared.folio} por ${formatMoney(shared.total)} aquí:\n${shared.portalUrl}"
                     _uiState.value = _uiState.value.copy(
                         actionInProgress = false,
-                        quote = quote.copy(status = if (quote.status in setOf("Draft", "Borrador de Cita", "Rechazada")) "Pendiente" else quote.status),
-                        whatsAppUrlToOpen = PhoneUtils.buildWhatsAppUrl(quote.customerPhone, message),
-                        snackbarMessage = "Enlace listo para compartir por WhatsApp."
+                        quote = quote.copy(status = if (canShareQuote(quote.status)) "Pendiente" else quote.status),
+                        whatsAppUrlToOpen = PhoneUtils.buildWhatsAppUrl(quote.customerPhone, message)
                     )
                 }
                 .onFailure {
