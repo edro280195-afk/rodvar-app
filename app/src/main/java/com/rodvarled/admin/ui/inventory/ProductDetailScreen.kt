@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -249,6 +250,7 @@ private fun StockHero(product: ProductDetail) {
 private fun movementLook(reason: String, delta: Int): Pair<String, ImageVector> = when (reason) {
     "Compra" -> "Llegó mercancía" to Icons.Filled.Inventory2
     "Instalacion" -> "Se instaló" to Icons.Outlined.Payments
+    "Garantia" -> "Cambio por garantía" to Icons.Outlined.VerifiedUser
     "Merma" -> "Se rompió" to Icons.Outlined.Close
     "Devolucion" -> "Devolución" to Icons.Outlined.Replay
     "Conteo" -> "Lo conté" to Icons.Filled.Check
