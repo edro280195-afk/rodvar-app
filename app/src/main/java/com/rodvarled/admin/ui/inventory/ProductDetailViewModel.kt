@@ -13,9 +13,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-// Las compras ya no se capturan aquí: se registran en "Recibir mercancía", que guarda costo y etiquetas.
-val STOCK_ADJUST_REASONS = listOf("Ajuste", "Merma", "Devolucion", "Conteo", "Otro")
-
 data class ProductDetailUiState(
     val isLoading: Boolean = true,
     val product: ProductDetail? = null,
@@ -37,98 +34,45 @@ class ProductDetailViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ProductDetailUiState())
     val uiState = _uiState.asStateFlow()
 
-    init { load() }
-
-    fun load(showLoading: Boolean = true) {
+    /** Si ya hay datos en pantalla se actualizan por debajo, sin volver a mostrar el círculo de carga. */
+    fun load() {
         viewModelScope.launch {
-            if (showLoading) {
-                _uiState.value = _uiState.value.copy(isLoading = true, error = null)
-            }
+            val hasData = _uiState.value.product != null
+            _uiState.value = _uiState.value.copy(isLoading = !hasData, error = null)
             repository.getProduct(productId)
                 .onSuccess { _uiState.value = _uiState.value.copy(isLoading = false, product = it) }
                 .onFailure {
-                    if (showLoading) {
-                        _uiState.value = _uiState.value.copy(isLoading = false, error = it.toUserMessage())
+                    _uiState.value = if (hasData) {
+                        _uiState.value.copy(isLoading = false, snackbarMessage = it.toUserMessage())
+                    } else {
+                        _uiState.value.copy(isLoading = false, error = it.toUserMessage())
                     }
                 }
-            loadMovements()
-        }
-    }
-
-    private fun loadMovements() {
-        viewModelScope.launch {
             repository.getStockMovements(productId).onSuccess { _uiState.value = _uiState.value.copy(movements = it) }
         }
     }
 
-    /** Ajuste rápido de +/-1 optimista en pantalla sin recargar la UI. */
-    fun quickAdjust(bulbTypeId: Int?, delta: Int) {
-        val currentProduct = _uiState.value.product ?: return
-        val updatedVariants = currentProduct.variants.map { v ->
-            if (bulbTypeId != null && v.bulbTypeId == bulbTypeId) v.copy(stock = (v.stock + delta).coerceAtLeast(0))
-            else v
-        }
-        val updatedStock = if (currentProduct.variants.isEmpty()) (currentProduct.stock + delta).coerceAtLeast(0) else currentProduct.stock
-        val updatedProduct = currentProduct.copy(stock = updatedStock, variants = updatedVariants)
-
-        _uiState.value = _uiState.value.copy(product = updatedProduct, actionInProgress = true)
-
+    /** Corrección de existencias (rotura, conteo, devolución) con motivo y nota. La mercancía nueva se recibe aparte. */
+    fun adjust(bulbTypeId: Int?, delta: Int, reason: String, note: String?) {
+        if (delta == 0 || _uiState.value.actionInProgress) return
+        _uiState.value = _uiState.value.copy(actionInProgress = true)
         viewModelScope.launch {
-            repository.adjustStock(productId, bulbTypeId, delta, "Ajuste")
+            repository.adjustStock(productId = productId, bulbTypeId = bulbTypeId, delta = delta, reason = reason, note = note)
                 .onSuccess {
-                    load(showLoading = false)
-                    _uiState.value = _uiState.value.copy(actionInProgress = false)
+                    _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = "Cantidad corregida.")
+                    load()
                 }
-                .onFailure { err ->
-                    load(showLoading = false)
-                    _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = err.toUserMessage())
-                }
-        }
-    }
-
-    /** Ajuste deliberado (recepción de mercancía, merma, conteo) con motivo y nota. */
-    fun adjustWithReason(
-        bulbTypeId: Int?,
-        delta: Int,
-        reason: String,
-        note: String?,
-        unitCostUsd: Double? = null,
-        exchangeRate: Double? = null,
-        purchaseDate: String? = null,
-        receivedDate: String? = null
-    ) {
-        if (delta == 0) return
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(actionInProgress = true)
-            repository.adjustStock(
-                productId = productId,
-                bulbTypeId = bulbTypeId,
-                delta = delta,
-                reason = reason,
-                note = note,
-                unitCostUsd = unitCostUsd,
-                exchangeRate = exchangeRate,
-                purchaseDate = purchaseDate,
-                receivedDate = receivedDate
-            )
-                .onSuccess {
-                    load(showLoading = false)
-                    _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = "Stock actualizado.")
-                }
-                .onFailure { err ->
-                    _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = err.toUserMessage())
-                }
+                .onFailure { _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = it.toUserMessage()) }
         }
     }
 
     fun deactivate() {
+        if (_uiState.value.actionInProgress) return
+        _uiState.value = _uiState.value.copy(actionInProgress = true)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(actionInProgress = true)
             repository.deactivateProduct(productId)
                 .onSuccess { _uiState.value = _uiState.value.copy(actionInProgress = false, deactivated = true) }
-                .onFailure { err ->
-                    _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = err.toUserMessage())
-                }
+                .onFailure { _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = it.toUserMessage()) }
         }
     }
 

@@ -29,6 +29,8 @@ data class InventoryListUiState(
     val onlyLowStock: Boolean = false,
     val query: String = "",
     val snackbarMessage: String? = null,
+    /** Foco al que se le acaba de quitar uno, para poder deshacerlo. */
+    val undoProductId: Int? = null,
     val error: String? = null
 ) {
     val totalProductsCount: Int get() = all.size
@@ -64,40 +66,56 @@ class InventoryListViewModel @Inject constructor(
         }
     }
 
+    /** Trae lo último del servidor sin mostrar el círculo (al volver de recibir mercancía). */
+    fun reload() {
+        viewModelScope.launch { repository.refresh() }
+    }
+
     fun onQueryChange(query: String) {
         _uiState.value = _uiState.value.copy(query = query, filtered = applyFilters(_uiState.value.all, query))
     }
 
-    fun onCategorySelected(categoryId: Int?) {
-        _uiState.value = _uiState.value.copy(selectedCategoryId = categoryId, filtered = applyFilters(_uiState.value.all, categoryId = categoryId))
+    /** Los filtros son de una sola opción: todos, los que se acaban o una categoría. */
+    fun showAll() = applySelection(categoryId = null, onlyLowStock = false)
+
+    fun onCategorySelected(categoryId: Int) = applySelection(categoryId = categoryId, onlyLowStock = false)
+
+    fun showLowStock() = applySelection(categoryId = null, onlyLowStock = true)
+
+    private fun applySelection(categoryId: Int?, onlyLowStock: Boolean) {
+        _uiState.value = _uiState.value.copy(
+            selectedCategoryId = categoryId,
+            onlyLowStock = onlyLowStock,
+            filtered = applyFilters(_uiState.value.all, categoryId = categoryId, onlyLowStock = onlyLowStock)
+        )
     }
 
-    fun toggleLowStockOnly() {
-        val newValue = !_uiState.value.onlyLowStock
-        _uiState.value = _uiState.value.copy(onlyLowStock = newValue, filtered = applyFilters(_uiState.value.all, onlyLowStock = newValue))
-    }
-
-    fun adjustStock(product: ProductDetail, delta: Int) {
-        val currentStock = product.effectiveStock()
-        if (currentStock + delta < 0) return
-
+    fun removeOne(product: ProductDetail) {
+        if (product.effectiveStock() <= 0) return
         viewModelScope.launch {
             repository.adjustStock(
                 productId = product.id,
                 bulbTypeId = null,
-                delta = delta,
+                delta = -1,
                 reason = "Ajuste",
                 note = "Ajuste rápido desde catálogo"
             ).onSuccess {
-                _uiState.value = _uiState.value.copy(snackbarMessage = "Stock de '${product.name}' actualizado")
+                _uiState.value = _uiState.value.copy(snackbarMessage = "Quité 1 de ${product.name}", undoProductId = product.id)
             }.onFailure { err ->
-                _uiState.value = _uiState.value.copy(error = err.toUserMessage())
+                _uiState.value = _uiState.value.copy(snackbarMessage = err.toUserMessage(), undoProductId = null)
             }
         }
     }
 
+    fun undoRemove(productId: Int) {
+        viewModelScope.launch {
+            repository.adjustStock(productId, null, 1, "Ajuste", "Deshacer ajuste rápido")
+                .onFailure { err -> _uiState.value = _uiState.value.copy(snackbarMessage = err.toUserMessage(), undoProductId = null) }
+        }
+    }
+
     fun consumeSnackbar() {
-        _uiState.value = _uiState.value.copy(snackbarMessage = null)
+        _uiState.value = _uiState.value.copy(snackbarMessage = null, undoProductId = null)
     }
 
     private fun applyFilters(
@@ -111,7 +129,10 @@ class InventoryListViewModel @Inject constructor(
         if (onlyLowStock) result = result.filter { it.isLowStock() }
         if (query.isNotBlank()) {
             val q = query.trim().lowercase()
-            result = result.filter { it.name.lowercase().contains(q) }
+            result = result.filter { product ->
+                val words = listOfNotNull(product.name, product.bulbTypeName) + product.variants.map { it.bulbTypeName }
+                words.any { it.lowercase().contains(q) }
+            }
         }
         return result.sortedBy { it.name }
     }

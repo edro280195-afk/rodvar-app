@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -494,6 +495,36 @@ private fun StepperButton(icon: ImageVector, label: String, container: Color, co
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = label, modifier = Modifier.size(26.dp))
         }
+    }
+}
+
+/** Número que se puede escribir o mover con botones grandes de menos y más. */
+@Composable
+fun NumberStepper(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    canMinus: Boolean = true,
+    canPlus: Boolean = true,
+    decimal: Boolean = false,
+    prefix: String? = null,
+    suffix: String? = null
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = modifier.fillMaxWidth()) {
+        StepperButton(Icons.Filled.Remove, "Quitar: $label", Tone.Blue.container, Tone.Blue.content, canMinus, onMinus)
+        BigField(
+            value = value,
+            onValueChange = { text -> onValueChange(text.filter { it.isDigit() || (decimal && it == '.') }.take(7)) },
+            label = if (suffix == null) label else "$label ($suffix)",
+            prefix = prefix,
+            big = true,
+            keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
+            modifier = Modifier.weight(1f)
+        )
+        StepperButton(Icons.Filled.Add, "Agregar: $label", RodvarPrimary, Color.White, canPlus, onPlus)
     }
 }
 

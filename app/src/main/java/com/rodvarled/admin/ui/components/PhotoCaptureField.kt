@@ -6,22 +6,24 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -37,14 +39,29 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import coil3.compose.AsyncImage
 import com.rodvarled.admin.core.util.base64ToBitmap
 import com.rodvarled.admin.core.util.createTempCameraFile
 import com.rodvarled.admin.core.util.toCompressedBase64
+import com.rodvarled.admin.ui.theme.RodvarPrimaryDark
+import com.rodvarled.admin.ui.theme.RodvarSurface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,7 +72,11 @@ fun PhotoCaptureField(
     label: String,
     base64Value: String?,
     onValueChange: (String?) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Foto que ya está guardada en el servidor. */
+    imageUrl: String? = null,
+    height: Dp = 132.dp,
+    removable: Boolean = true
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -112,53 +133,66 @@ fun PhotoCaptureField(
         value = withContext(Dispatchers.Default) { base64Value?.base64ToBitmap() }
     }
 
-    Column(modifier = modifier) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val shape = RoundedCornerShape(28.dp)
+    val loadedBitmap = bitmap
+    val hasPicture = loadedBitmap != null || !imageUrl.isNullOrBlank()
 
+    Column(modifier = modifier) {
         Box(
             modifier = Modifier
-                .padding(top = 6.dp)
-                .size(120.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
-                .then(
-                    if (base64Value == null)
-                        Modifier.border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                    else Modifier
-                )
-                .clickable { if (base64Value == null && !isProcessing) showMenu = true }
+                .fillMaxWidth()
+                .height(height)
+                .clip(shape)
+                .background(RodvarSurface)
+                .drawBehind {
+                    if (!hasPicture) {
+                        val stroke = 3.dp.toPx()
+                        drawRoundRect(
+                            color = Color(0xFF8FA0CF),
+                            topLeft = Offset(stroke / 2, stroke / 2),
+                            size = Size(size.width - stroke, size.height - stroke),
+                            cornerRadius = CornerRadius(28.dp.toPx()),
+                            style = Stroke(width = stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(22f, 14f)))
+                        )
+                    }
+                }
+                .clickable(onClickLabel = label) { if (!isProcessing) showMenu = true }
         ) {
-            val loadedBitmap = bitmap
             if (loadedBitmap != null) {
-                androidx.compose.foundation.Image(
+                Image(
                     bitmap = loadedBitmap.asImageBitmap(),
                     contentDescription = label,
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
+            } else if (!imageUrl.isNullOrBlank()) {
+                AsyncImage(model = imageUrl, contentDescription = label, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+
+            if (isProcessing) {
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+            } else if (!hasPicture) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.align(Alignment.Center).padding(8.dp)
+                ) {
+                    Icon(Icons.Filled.PhotoCamera, contentDescription = null, tint = RodvarPrimaryDark, modifier = Modifier.size(34.dp))
+                    Text(label, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = RodvarPrimaryDark, textAlign = TextAlign.Center)
+                }
+            } else if (removable && base64Value != null) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f), CircleShape)
+                        .padding(8.dp)
+                        .background(Color.Black.copy(alpha = 0.55f), CircleShape)
                 ) {
                     IconButton(onClick = { onValueChange(null) }) {
-                        Icon(Icons.Filled.Close, contentDescription = "Quitar", tint = androidx.compose.ui.graphics.Color.White)
+                        Icon(Icons.Filled.Close, contentDescription = "Quitar $label", tint = Color.White)
                     }
                 }
             } else {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    if (isProcessing) {
-                        androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                        Text("Procesando", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        Icon(Icons.Filled.AddAPhoto, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Agregar", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
+                Pill("Cambiar foto", tone = Tone.White, modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp))
             }
 
             DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {

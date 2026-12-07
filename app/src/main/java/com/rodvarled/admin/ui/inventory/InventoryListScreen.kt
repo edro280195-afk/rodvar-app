@@ -1,201 +1,255 @@
 package com.rodvarled.admin.ui.inventory
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.RemoveCircleOutline
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavHostController
-import coil3.compose.AsyncImage
-import com.rodvarled.admin.data.remote.dto.BulbTypeVariant
 import com.rodvarled.admin.data.remote.dto.ProductDetail
-import com.rodvarled.admin.ui.components.DropdownSelector
+import com.rodvarled.admin.ui.components.BigButton
+import com.rodvarled.admin.ui.components.BigField
+import com.rodvarled.admin.ui.components.BottomDock
+import com.rodvarled.admin.ui.components.ChoicePill
 import com.rodvarled.admin.ui.components.EmptyState
-import com.rodvarled.admin.ui.components.SearchField
+import com.rodvarled.admin.ui.components.HeaderAction
+import com.rodvarled.admin.ui.components.NoticeCard
+import com.rodvarled.admin.ui.components.Pill
+import com.rodvarled.admin.ui.components.ScreenHeader
+import com.rodvarled.admin.ui.components.SoftCard
+import com.rodvarled.admin.ui.components.Tone
+import com.rodvarled.admin.ui.components.formatMoney
 import com.rodvarled.admin.ui.navigation.Screen
-import com.rodvarled.admin.ui.theme.RodvarAmber
-import com.rodvarled.admin.ui.theme.RodvarEmerald
-import com.rodvarled.admin.ui.theme.RodvarOutline
 import com.rodvarled.admin.ui.theme.RodvarPrimary
-import com.rodvarled.admin.ui.theme.RodvarPrimaryContainer
-import com.rodvarled.admin.ui.theme.RodvarRed
-import com.rodvarled.admin.ui.theme.RodvarSurface
+import com.rodvarled.admin.ui.theme.RodvarSurfaceVariant
 import com.rodvarled.admin.ui.theme.RodvarTextPrimary
 import com.rodvarled.admin.ui.theme.RodvarTextSecondary
-import com.rodvarled.admin.ui.theme.staggeredEnter
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+data class InventoryListActions(
+    val onQueryChange: (String) -> Unit = {},
+    val onShowAll: () -> Unit = {},
+    val onShowLowStock: () -> Unit = {},
+    val onCategory: (Int) -> Unit = {},
+    val onRefresh: () -> Unit = {},
+    val onOpen: (Int) -> Unit = {},
+    val onRemoveOne: (ProductDetail) -> Unit = {},
+    val onAddMore: (Int) -> Unit = {},
+    val onReceive: () -> Unit = {},
+    val onNew: () -> Unit = {}
+)
+
 @Composable
 fun InventoryListScreen(navController: NavHostController, viewModel: InventoryListViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsState()
-    val pullState = rememberPullToRefreshState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
+    LifecycleResumeEffect(Unit) {
+        viewModel.reload()
+        onPauseOrDispose { }
+    }
     LaunchedEffect(uiState.snackbarMessage) {
-        uiState.snackbarMessage?.let {
-            scope.launch { snackbarHostState.showSnackbar(it) }
-            viewModel.consumeSnackbar()
+        val message = uiState.snackbarMessage ?: return@LaunchedEffect
+        val undoId = uiState.undoProductId
+        viewModel.consumeSnackbar()
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = undoId?.let { "Deshacer" },
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed && undoId != null) viewModel.undoRemove(undoId)
         }
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { Text("Mis focos", fontWeight = FontWeight.Bold) },
-                actions = {
-                    TextButton(onClick = { navController.navigate(Screen.ReceiveStock.create()) }) {
-                        Icon(Icons.Filled.Inventory2, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text("Recibir mercancía", modifier = Modifier.padding(start = 6.dp))
-                    }
-                }
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { navController.navigate(Screen.ProductForm.create()) },
-                containerColor = RodvarPrimary,
-                contentColor = Color.White,
-                shape = MaterialTheme.shapes.large
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = "Nuevo producto")
+    InventoryListContent(
+        uiState = uiState,
+        snackbarHostState = snackbarHostState,
+        actions = InventoryListActions(
+            onQueryChange = viewModel::onQueryChange,
+            onShowAll = viewModel::showAll,
+            onShowLowStock = viewModel::showLowStock,
+            onCategory = viewModel::onCategorySelected,
+            onRefresh = viewModel::refresh,
+            onOpen = { navController.navigate(Screen.ProductDetail.of(it)) },
+            onRemoveOne = viewModel::removeOne,
+            // Sumar piezas es dar entrada a mercancía: va a la pantalla que guarda costo y etiquetas.
+            onAddMore = { navController.navigate(Screen.ReceiveStock.create(it)) },
+            onReceive = { navController.navigate(Screen.ReceiveStock.create()) },
+            onNew = { navController.navigate(Screen.ProductForm.create()) }
+        )
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun InventoryListContent(
+    uiState: InventoryListUiState,
+    actions: InventoryListActions,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader("Mis focos", trailing = { HeaderAction(Icons.Filled.Add, "Nuevo", actions.onNew) })
+        BigField(
+            value = uiState.query,
+            onValueChange = actions.onQueryChange,
+            label = "Buscar",
+            placeholder = "Nombre o medida",
+            icon = Icons.Filled.Search,
+            modifier = Modifier.padding(horizontal = 20.dp)
+        )
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+        ) {
+            item {
+                ChoicePill(uiState.selectedCategoryId == null && !uiState.onlyLowStock, "Todos", actions.onShowAll, minHeight = 44.dp)
+            }
+            item {
+                val count = uiState.lowStockCount
+                ChoicePill(uiState.onlyLowStock, if (count > 0) "Se acaban ($count)" else "Se acaban", actions.onShowLowStock, minHeight = 44.dp)
+            }
+            items(uiState.categories, key = { it.id }) { category ->
+                ChoicePill(uiState.selectedCategoryId == category.id, category.name, { actions.onCategory(category.id) }, minHeight = 44.dp)
             }
         }
-    ) { padding ->
-        Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-            // Buscador Instantáneo
-            SearchField(
-                query = uiState.query,
-                onQueryChange = viewModel::onQueryChange,
-                placeholder = "Buscar por nombre, entrada H11, 9005, modelo...",
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-            )
 
-            // Selector de Categorías / Filtros
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+        PullToRefreshBox(
+            isRefreshing = uiState.isLoading,
+            onRefresh = actions.onRefresh,
+            modifier = Modifier.weight(1f).fillMaxWidth()
+        ) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxSize()
             ) {
-                item {
-                    FilterChip(
-                        selected = uiState.selectedCategoryId == null && !uiState.onlyLowStock,
-                        onClick = { viewModel.onCategorySelected(null) },
-                        label = { Text("Todos (${uiState.totalProductsCount})") },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RodvarPrimaryContainer, selectedLabelColor = RodvarPrimary)
-                    )
+                uiState.error?.let { error ->
+                    item(span = { GridItemSpan(maxLineSpan) }) { NoticeCard(error, tone = Tone.Red) }
                 }
-                item {
-                    FilterChip(
-                        selected = uiState.onlyLowStock,
-                        onClick = { viewModel.toggleLowStockOnly() },
-                        label = { Text("Stock bajo (${uiState.lowStockCount})") },
-                        leadingIcon = { Icon(Icons.Filled.Warning, contentDescription = null, modifier = Modifier.size(16.dp), tint = RodvarAmber) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RodvarAmber.copy(alpha = 0.15f), selectedLabelColor = RodvarAmber)
-                    )
+                if (!uiState.isLoading && uiState.filtered.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        val none = uiState.all.isEmpty()
+                        EmptyState(
+                            title = if (none) "Todavía no hay focos" else "No encontré ninguno",
+                            subtitle = if (none) "Agrega el primero con «Nuevo»." else "Prueba con otro filtro o nombre.",
+                            icon = Icons.Filled.Inventory2,
+                            modifier = Modifier.fillMaxWidth().height(320.dp)
+                        )
+                    }
                 }
-                itemsIndexed(uiState.categories, key = { _, category -> category.id }) { _, category ->
-                    FilterChip(
-                        selected = uiState.selectedCategoryId == category.id,
-                        onClick = { viewModel.onCategorySelected(category.id) },
-                        label = { Text(category.name) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RodvarPrimaryContainer, selectedLabelColor = RodvarPrimary)
-                    )
+                items(uiState.filtered, key = { it.id }) { product ->
+                    ProductTile(product, actions, Modifier.animateItem())
                 }
             }
+        }
 
-            PullToRefreshBox(
-                isRefreshing = uiState.isLoading,
-                onRefresh = viewModel::refresh,
-                state = pullState,
-                modifier = Modifier.fillMaxSize().padding(top = 4.dp)
-            ) {
-                if (!uiState.isLoading && uiState.filtered.isEmpty()) {
-                    EmptyState(
-                        title = "Sin productos en inventario",
-                        subtitle = "Presiona el botón + para registrar un nuevo producto o kit de iluminación.",
-                        icon = Icons.Filled.Inventory2,
-                        modifier = Modifier.fillMaxSize()
+        SnackbarHost(snackbarHostState)
+        BottomDock {
+            BigButton("Llegó mercancía", actions.onReceive, icon = Icons.Filled.Inventory2, height = 60.dp)
+        }
+    }
+}
+
+@Composable
+private fun ProductTile(product: ProductDetail, actions: InventoryListActions, modifier: Modifier = Modifier) {
+    val stock = product.effectiveStock()
+    val running = stock <= 0 || product.isLowStock()
+    SoftCard(modifier = modifier, onClick = { actions.onOpen(product.id) }, padding = 10.dp, radius = 26.dp) {
+        ProductPhoto(product.mainImageUrl, Modifier.fillMaxWidth().height(84.dp))
+        Text(
+            product.name,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(formatMoney(product.promotionPrice ?: product.price), style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp))
+            if (product.promotionPrice != null) Pill("Oferta", tone = Tone.Green)
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+        ) {
+            val count: @Composable (Modifier) -> Unit = { countModifier ->
+                Text(
+                    stock.toString(),
+                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = 26.sp),
+                    color = if (running) Tone.Red.content else RodvarTextPrimary,
+                    textAlign = TextAlign.Center,
+                    modifier = countModifier
+                )
+            }
+            if (product.variants.isEmpty()) {
+                MiniButton(Icons.Filled.Remove, "Quitar uno", Tone.Blue.container, Tone.Blue.content, stock > 0) { actions.onRemoveOne(product) }
+                count(Modifier.weight(1f))
+                MiniButton(Icons.Filled.Add, "Llegaron más", RodvarPrimary, Color.White, true) { actions.onAddMore(product.id) }
+            } else {
+                // Con varias medidas hay que escoger cuál: eso se hace dentro del foco.
+                count(Modifier.padding(start = 6.dp))
+                Surface(
+                    onClick = { actions.onOpen(product.id) },
+                    shape = RoundedCornerShape(15.dp),
+                    color = Tone.Blue.container,
+                    contentColor = Tone.Blue.content,
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Text(
+                        "${product.variants.size} medidas",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 13.dp)
                     )
-                } else {
-                    LazyColumn(
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        itemsIndexed(uiState.filtered, key = { _, item -> item.id }) { index, product ->
-                            InventoryProductCard(
-                                product = product,
-                                onClick = { navController.navigate(Screen.ProductDetail.of(product.id)) },
-                                // Sumar piezas es dar entrada a mercancía: va a la pantalla que guarda costo y etiquetas.
-                                onIncrementStock = { navController.navigate(Screen.ReceiveStock.create(product.id)) },
-                                onDecrementStock = { viewModel.adjustStock(product, -1) },
-                                canDecrementStock = product.variants.isEmpty(),
-                                modifier = Modifier.animateItem()
-                            )
-                        }
-                    }
                 }
             }
         }
@@ -203,156 +257,17 @@ fun InventoryListScreen(navController: NavHostController, viewModel: InventoryLi
 }
 
 @Composable
-private fun InventoryProductCard(
-    product: ProductDetail,
-    onClick: () -> Unit,
-    onIncrementStock: () -> Unit,
-    onDecrementStock: () -> Unit,
-    canDecrementStock: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val stock = product.effectiveStock()
-    val isLow = product.isLowStock()
-
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = RodvarSurface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .border(1.dp, RodvarOutline, MaterialTheme.shapes.large)
-            .clickable(onClick = onClick)
+private fun MiniButton(icon: ImageVector, label: String, container: Color, content: Color, enabled: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(15.dp),
+        color = if (enabled) container else RodvarSurfaceVariant,
+        contentColor = if (enabled) content else RodvarTextSecondary,
+        modifier = Modifier.size(44.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Imagen del Producto o Icono LED
-            if (!product.mainImageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = product.mainImageUrl,
-                    contentDescription = product.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(54.dp).clip(RoundedCornerShape(12.dp))
-                )
-            } else {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = RodvarPrimaryContainer,
-                    modifier = Modifier.size(54.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Filled.Inventory2,
-                            contentDescription = null,
-                            tint = RodvarPrimary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            // Información del Producto
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    product.name,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = RodvarTextPrimary,
-                    maxLines = 1
-                )
-
-                Text(
-                    product.categoryName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = RodvarTextSecondary
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Text(
-                    "$${"%.2f".format(product.price)} MXN",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = RodvarPrimary
-                )
-            }
-
-            Spacer(modifier = Modifier.width(10.dp))
-
-            // Control Rápido de Stock Directo Inline (- / Cantidad / +)
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = when {
-                        stock <= 0 -> RodvarRed.copy(alpha = 0.12f)
-                        isLow -> RodvarAmber.copy(alpha = 0.14f)
-                        else -> RodvarEmerald.copy(alpha = 0.12f)
-                    }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (isLow) {
-                            Icon(Icons.Filled.Warning, contentDescription = null, tint = RodvarAmber, modifier = Modifier.size(12.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                        }
-                        Text(
-                            text = if (stock <= 0) "Agotado" else "$stock en stock",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = when {
-                                stock <= 0 -> RodvarRed
-                                isLow -> RodvarAmber
-                                else -> RodvarEmerald
-                            }
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Stepper de Stock (+ / -) Rápido y Fluido
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    IconButton(
-                        onClick = onDecrementStock,
-                        enabled = stock > 0 && canDecrementStock,
-                        modifier = Modifier.size(30.dp)
-                    ) {
-                        Icon(
-                            Icons.Filled.RemoveCircleOutline,
-                            contentDescription = "Restar stock",
-                            tint = if (stock > 0 && canDecrementStock) RodvarRed else RodvarOutline,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-
-                    Text(
-                        stock.toString(),
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = RodvarTextPrimary,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
-
-                    IconButton(
-                        onClick = onIncrementStock,
-                        modifier = Modifier.size(30.dp)
-                    ) {
-                        Icon(
-                            Icons.Filled.AddCircleOutline,
-                            contentDescription = "Sumar stock",
-                            tint = RodvarEmerald,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-            }
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label, modifier = Modifier.size(22.dp))
         }
     }
 }

@@ -4,46 +4,31 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Print
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,32 +37,57 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
+import com.rodvarled.admin.core.printing.InventoryLabelRenderer
 import com.rodvarled.admin.core.printing.NiimbotB1Printer
 import com.rodvarled.admin.data.remote.dto.BulbTypeVariant
-import com.rodvarled.admin.ui.components.DropdownSelector
+import com.rodvarled.admin.ui.components.BigButton
+import com.rodvarled.admin.ui.components.BigButtonStyle
+import com.rodvarled.admin.ui.components.BottomDock
+import com.rodvarled.admin.ui.components.ChoicePill
+import com.rodvarled.admin.ui.components.IconTile
+import com.rodvarled.admin.ui.components.ListCard
 import com.rodvarled.admin.ui.components.MoneyField
+import com.rodvarled.admin.ui.components.NoticeCard
+import com.rodvarled.admin.ui.components.NumberStepper
+import com.rodvarled.admin.ui.components.Pill
 import com.rodvarled.admin.ui.components.ProductPickerSheet
+import com.rodvarled.admin.ui.components.ScreenHeader
+import com.rodvarled.admin.ui.components.SectionTitle
+import com.rodvarled.admin.ui.components.SwitchRow
+import com.rodvarled.admin.ui.components.Tone
 import com.rodvarled.admin.ui.components.formatMoney
-import com.rodvarled.admin.ui.theme.RodvarPrimary
-import com.rodvarled.admin.ui.theme.RodvarPrimaryContainer
-import com.rodvarled.admin.ui.theme.RodvarRedContainer
-import com.rodvarled.admin.ui.theme.RodvarSecondary
-import com.rodvarled.admin.ui.theme.RodvarSecondaryContainer
 import com.rodvarled.admin.ui.theme.RodvarTextSecondary
+
+data class StockEntryActions(
+    val onBack: () -> Unit = {},
+    val onPickProduct: () -> Unit = {},
+    val onVariant: (BulbTypeVariant?) -> Unit = {},
+    val onQuantity: (Int) -> Unit = {},
+    val onCost: (Double) -> Unit = {},
+    val onUsd: (Double) -> Unit = {},
+    val onExchangeRate: (Double) -> Unit = {},
+    val onShowUsd: (Boolean) -> Unit = {},
+    val onPrintLabels: (Boolean) -> Unit = {},
+    val onSubmit: () -> Unit = {},
+    val onReprint: () -> Unit = {},
+    val onRetryPrint: () -> Unit = {},
+    val onAnother: () -> Unit = {}
+)
 
 /**
  * Una sola pantalla para dos cosas:
- *  - Recibir mercancía: producto, cuántas piezas y a cómo salió cada una. Un botón guarda la entrada
+ *  - Llegó mercancía: qué foco, cuántos y a cómo salió cada uno. Un botón guarda la entrada
  *    y manda a imprimir las etiquetas QR.
  *  - Etiquetas: solo imprimir etiquetas de piezas que ya están en el inventario, o reimprimir.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StockEntryScreen(
     navController: NavHostController,
@@ -104,117 +114,24 @@ fun StockEntryScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(if (state.isReceive) "Recibir mercancía" else "Etiquetas QR", fontWeight = FontWeight.Bold)
-                        Text(
-                            if (state.isReceive) "Entrada de stock, costo y etiquetas en un paso" else "Imprime o reimprime etiquetas de lo que ya tienes",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = RodvarTextSecondary
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
-                    }
-                }
-            )
-        },
-        bottomBar = {
-            if (!state.saved) {
-                Surface(shadowElevation = 12.dp, tonalElevation = 3.dp) {
-                    Column {
-                        if (state.isBusy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        Button(
-                            onClick = {
-                                if (state.willPrint) withBluetooth { viewModel.submit() } else viewModel.submit()
-                            },
-                            enabled = !state.isBusy && state.product != null,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
-                        ) {
-                            Icon(if (state.willPrint) Icons.Filled.Print else Icons.Filled.Inventory2, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                when {
-                                    state.isBusy -> state.busyMessage ?: "Trabajando…"
-                                    state.isReceive && state.printLabels -> "Guardar e imprimir ${state.quantity} etiqueta(s)"
-                                    state.isReceive -> "Guardar entrada"
-                                    else -> "Imprimir ${state.quantity} etiqueta(s)"
-                                },
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            if (state.saved) {
-                ResultCard(
-                    state = state,
-                    onRetryPrint = { withBluetooth { viewModel.retryPrint() } },
-                    onAnother = viewModel::startAnother,
-                    onDone = { navController.popBackStack() }
-                )
-            } else {
-                ProductCard(
-                    state = state,
-                    onPickProduct = { showProductPicker = true },
-                    onVariantChange = viewModel::selectVariant
-                )
-
-                QuantityCard(
-                    label = if (state.isReceive) "Piezas que llegaron" else "Etiquetas a imprimir",
-                    quantity = state.quantity,
-                    onChange = viewModel::onQuantityChange
-                )
-
-                if (state.isReceive) {
-                    CostCard(state = state, viewModel = viewModel)
-                    PrintToggleCard(state = state, onChange = viewModel::onPrintLabelsChange)
-                } else {
-                    OutlinedButton(
-                        onClick = { withBluetooth { viewModel.reprintAvailable() } },
-                        enabled = !state.isBusy && state.product != null,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Filled.SwapHoriz, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Reimprimir las etiquetas que siguen disponibles")
-                    }
-                    Text(
-                        "Para etiquetar piezas nuevas usa «Recibir mercancía»: ahí se guarda también lo que costó cada una.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = RodvarTextSecondary
-                    )
-                }
-
-                state.printerName?.let {
-                    Text(
-                        "Impresora recordada: $it. Se conecta sola; si no responde, la busca.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = RodvarTextSecondary
-                    )
-                }
-            }
-
-            state.error?.let { MessageCard(text = it, positive = false) }
-        }
-    }
+    StockEntryContent(
+        state = state,
+        actions = StockEntryActions(
+            onBack = { navController.popBackStack() },
+            onPickProduct = { showProductPicker = true },
+            onVariant = viewModel::selectVariant,
+            onQuantity = viewModel::onQuantityChange,
+            onCost = viewModel::onCostChange,
+            onUsd = viewModel::onUsdChange,
+            onExchangeRate = viewModel::onExchangeRateChange,
+            onShowUsd = viewModel::onShowUsdChange,
+            onPrintLabels = viewModel::onPrintLabelsChange,
+            onSubmit = { if (state.willPrint) withBluetooth { viewModel.submit() } else viewModel.submit() },
+            onReprint = { withBluetooth { viewModel.reprintAvailable() } },
+            onRetryPrint = { withBluetooth { viewModel.retryPrint() } },
+            onAnother = viewModel::startAnother
+        )
+    )
 
     if (showProductPicker) {
         ProductPickerSheet(
@@ -225,229 +142,237 @@ fun StockEntryScreen(
                 showProductPicker = false
             },
             onDismiss = { showProductPicker = false },
-            title = "¿Qué producto es?",
+            title = "¿Qué foco es?",
             onlyInStock = false
         )
     }
 }
 
 @Composable
-private fun ProductCard(
-    state: StockEntryUiState,
-    onPickProduct: () -> Unit,
-    onVariantChange: (BulbTypeVariant?) -> Unit
-) {
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = RodvarPrimaryContainer),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onPickProduct)
+fun StockEntryContent(state: StockEntryUiState, actions: StockEntryActions) {
+    Column(modifier = Modifier.fillMaxSize().imePadding()) {
+        ScreenHeader(
+            title = if (state.isReceive) "Llegó mercancía" else "Etiquetas",
+            subtitle = if (state.isReceive) null else state.product?.name,
+            onBack = actions.onBack
+        )
+        if (state.saved) {
+            StockEntryResult(state, actions)
+        } else {
+            StockEntryForm(state, actions)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColumnScope.StockEntryForm(state: StockEntryUiState, actions: StockEntryActions) {
+    val product = state.product
+    Column(
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 4.dp)
     ) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Inventory2, contentDescription = null, tint = RodvarPrimary, modifier = Modifier.size(28.dp))
-                Spacer(Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    val product = state.product
-                    Text(
-                        product?.name ?: "Elegir producto",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                    Text(
-                        if (product == null) "Toca para buscar por nombre o socket"
-                        else listOfNotNull(
-                            state.variantLabel,
-                            "Hoy hay ${state.variant?.stock ?: product.stock} pieza(s)"
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = RodvarTextSecondary
-                    )
-                }
-                Text("Cambiar", color = RodvarPrimary, style = MaterialTheme.typography.labelLarge)
-            }
+        if (!state.isReceive && product != null) LabelPreview(product.name, state.variantLabel)
 
-            val product = state.product
-            if (product != null && product.variants.isNotEmpty()) {
-                DropdownSelector(
-                    label = "Variante / socket",
-                    items = listOf<BulbTypeVariant?>(null) + product.variants,
-                    selected = state.variant,
-                    labelOf = { it?.bulbTypeName ?: "Producto base" },
-                    onSelect = onVariantChange,
-                    modifier = Modifier.fillMaxWidth()
-                )
+        if (product == null) {
+            BigButton("¿Qué foco es?", actions.onPickProduct, icon = Icons.Outlined.Lightbulb, style = BigButtonStyle.White)
+        } else {
+            ListCard(
+                title = product.name,
+                subtitle = listOfNotNull(state.variantLabel, "Hoy tienes ${state.variant?.stock ?: product.stock}").joinToString(" · "),
+                onClick = actions.onPickProduct,
+                leading = { IconTile(Icons.Outlined.Lightbulb, tone = Tone.Amber, size = 48.dp) },
+                trailing = { Pill("Cambiar") }
+            )
+            if (product.variants.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChoicePill(state.variant == null, "Sin medida", { actions.onVariant(null) }, minHeight = 44.dp)
+                    product.variants.forEach { variant ->
+                        ChoicePill(state.variant?.id == variant.id, variant.bulbTypeName, { actions.onVariant(variant) }, minHeight = 44.dp)
+                    }
+                }
             }
         }
-    }
-}
 
-@Composable
-private fun QuantityCard(label: String, quantity: Int, onChange: (Int) -> Unit) {
-    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(label, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IconButton(onClick = { onChange(quantity - 1) }, enabled = quantity > 1) {
-                    Icon(Icons.Filled.Remove, contentDescription = "Restar")
-                }
-                OutlinedTextField(
-                    value = quantity.toString(),
-                    onValueChange = { text -> text.filter(Char::isDigit).take(3).toIntOrNull()?.let(onChange) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    modifier = Modifier.width(110.dp)
-                )
-                IconButton(onClick = { onChange(quantity + 1) }) {
-                    Icon(Icons.Filled.Add, contentDescription = "Sumar")
-                }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { onChange(quantity + 5) }) { Text("+5") }
-                TextButton(onClick = { onChange(quantity + 10) }) { Text("+10") }
-            }
-        }
-    }
-}
+        SectionTitle(if (state.isReceive) "¿Cuántos llegaron?" else "¿Cuántas etiquetas?")
+        QuantityPicker(state.quantity, actions.onQuantity)
 
-@Composable
-private fun CostCard(state: StockEntryUiState, viewModel: StockEntryViewModel) {
-    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("¿A cómo salió cada pieza?", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
-
+        if (state.isReceive) {
             if (!state.showUsd) {
                 MoneyField(
                     value = state.costMxn,
-                    onValueChange = viewModel::onCostChange,
-                    label = "Costo por pieza (pesos)",
-                    supportingText = "Es lo que te costó a ti; el cliente no lo ve.",
+                    onValueChange = actions.onCost,
+                    label = "¿Cuánto te costó cada uno?",
+                    supportingText = "Solo lo ves tú.",
                     modifier = Modifier.fillMaxWidth()
                 )
-                TextButton(onClick = { viewModel.onShowUsdChange(true) }) { Text("Lo compré en dólares") }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    MoneyField(
-                        value = state.usd,
-                        onValueChange = viewModel::onUsdChange,
-                        label = "USD por pieza",
-                        modifier = Modifier.weight(1f)
-                    )
-                    MoneyField(
-                        value = state.exchangeRate,
-                        onValueChange = viewModel::onExchangeRateChange,
-                        label = "Tipo de cambio",
-                        modifier = Modifier.weight(1f)
-                    )
+                    MoneyField(value = state.usd, onValueChange = actions.onUsd, label = "Dólares cada uno", modifier = Modifier.weight(1f))
+                    MoneyField(value = state.exchangeRate, onValueChange = actions.onExchangeRate, label = "Tipo de cambio", modifier = Modifier.weight(1f))
                 }
                 Text(
-                    if (state.effectiveCostMxn > 0.0) "Equivale a ${formatMoney(state.effectiveCostMxn)} por pieza."
+                    if (state.usd > 0.0 && state.exchangeRate > 0.0) "Son ${formatMoney(state.effectiveCostMxn)} pesos cada uno"
                     else "Escribe los dólares y el tipo de cambio de hoy.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = RodvarTextSecondary
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Tone.Green.content,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
                 )
-                TextButton(onClick = { viewModel.onShowUsdChange(false) }) { Text("Mejor capturo pesos") }
             }
+            SwitchRow(
+                title = "Lo compré en dólares",
+                checked = state.showUsd,
+                onCheckedChange = actions.onShowUsd,
+                icon = Icons.Outlined.Payments
+            )
+            SwitchRow(
+                title = "Imprimir etiquetas",
+                subtitle = "Impresora ${state.printerName ?: "NIIMBOT B1"}",
+                checked = state.printLabels,
+                onCheckedChange = actions.onPrintLabels,
+                icon = Icons.Filled.Print
+            )
+        } else {
+            ListCard(
+                title = state.printerName ?: "NIIMBOT B1",
+                subtitle = "Préndela y deja el Bluetooth encendido",
+                leading = { IconTile(Icons.Filled.Print, tone = Tone.Green, size = 44.dp) }
+            )
+        }
+    }
+
+    BottomDock {
+        state.error?.let { NoticeCard(it, tone = Tone.Red) }
+        val labels = if (state.quantity == 1) "1 etiqueta" else "${state.quantity} etiquetas"
+        val missingCost = state.isReceive && state.effectiveCostMxn <= 0.0
+        BigButton(
+            text = when {
+                state.isBusy -> state.busyMessage ?: "Trabajando…"
+                product == null -> "Elige el foco"
+                missingCost -> "Falta cuánto te costó"
+                state.isReceive && state.printLabels -> "Guardar e imprimir $labels"
+                state.isReceive -> "Guardar ${state.quantity} ${if (state.quantity == 1) "foco" else "focos"}"
+                else -> "Imprimir $labels"
+            },
+            onClick = actions.onSubmit,
+            icon = if (state.willPrint) Icons.Filled.Print else Icons.Filled.Inventory2,
+            enabled = product != null && !missingCost,
+            loading = state.isBusy
+        )
+        if (!state.isReceive) {
+            BigButton(
+                "Reimprimir las que siguen disponibles",
+                actions.onReprint,
+                style = BigButtonStyle.Ghost,
+                enabled = !state.isBusy && product != null,
+                height = 48.dp
+            )
         }
     }
 }
 
 @Composable
-private fun PrintToggleCard(state: StockEntryUiState, onChange: (Boolean) -> Unit) {
-    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Imprimir etiquetas al guardar", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
-                Text(
-                    "Una etiqueta QR por pieza, para descontar exacto cuando instales.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = RodvarTextSecondary
-                )
-            }
-            Switch(checked = state.printLabels, onCheckedChange = onChange)
-        }
+private fun QuantityPicker(quantity: Int, onQuantity: (Int) -> Unit) {
+    // El texto va aparte para poder borrar y volver a escribir.
+    var text by remember(quantity) { mutableStateOf(quantity.toString()) }
+    NumberStepper(
+        value = text,
+        onValueChange = { typed ->
+            text = typed
+            typed.toIntOrNull()?.takeIf { it > 0 }?.let(onQuantity)
+        },
+        onMinus = { onQuantity(quantity - 1) },
+        onPlus = { onQuantity(quantity + 1) },
+        label = "Cantidad",
+        canMinus = quantity > 1
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        BigButton("+5", { onQuantity(quantity + 5) }, Modifier.weight(1f), style = BigButtonStyle.Night, height = 48.dp)
+        BigButton("+10", { onQuantity(quantity + 10) }, Modifier.weight(1f), style = BigButtonStyle.Night, height = 48.dp)
     }
 }
 
+/** La etiqueta tal como sale de la impresora, con un código de ejemplo. */
 @Composable
-private fun ResultCard(
-    state: StockEntryUiState,
-    onRetryPrint: () -> Unit,
-    onAnother: () -> Unit,
-    onDone: () -> Unit
-) {
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = RodvarSecondaryContainer),
-        modifier = Modifier.fillMaxWidth()
+private fun ColumnScope.LabelPreview(productName: String, variantName: String?) {
+    val label = remember(productName, variantName) {
+        InventoryLabelRenderer.render(productName, variantName, "EJEMPLO").asImageBitmap()
+    }
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = Color.White,
+        modifier = Modifier.align(Alignment.CenterHorizontally).shadow(12.dp, RoundedCornerShape(18.dp))
     ) {
-        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = RodvarSecondary, modifier = Modifier.size(32.dp))
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    if (state.isReceive) "Entrada guardada" else "Etiquetas listas",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-                )
-            }
-            state.product?.let {
-                Text(listOfNotNull(it.name, state.variantLabel).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
-            }
-            if (state.isReceive) {
-                Text(
-                    "+${state.quantity} pieza(s) a ${formatMoney(state.effectiveCostMxn)} c/u" +
-                        (state.newStock?.let { " · ahora hay $it" } ?: ""),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = RodvarTextSecondary
-                )
-            }
-            if (state.units.isNotEmpty()) {
-                when (state.printStatus) {
-                    PrintStatus.PRINTING -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Text(state.busyMessage ?: "Imprimiendo…", style = MaterialTheme.typography.bodyMedium)
-                    }
-                    PrintStatus.DONE -> Text(
-                        "${state.units.size} etiqueta(s) impresas en ${state.printerName ?: "la NIIMBOT"}.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = RodvarSecondary
-                    )
-                    PrintStatus.FAILED -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MessageCard(
-                            text = "La entrada ya quedó guardada, pero no se pudo imprimir: ${state.printError ?: "error desconocido"}",
-                            positive = false
-                        )
-                        Button(onClick = onRetryPrint, shape = RoundedCornerShape(14.dp)) {
-                            Icon(Icons.Filled.Print, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Reintentar impresión")
-                        }
-                    }
-                    PrintStatus.IDLE -> Unit
-                }
-            } else if (state.isReceive) {
-                Text("No se generaron etiquetas. Puedes hacerlo después desde el producto.", style = MaterialTheme.typography.bodySmall, color = RodvarTextSecondary)
-            }
-
-            Spacer(Modifier.size(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = onAnother, enabled = state.printStatus != PrintStatus.PRINTING, modifier = Modifier.weight(1f)) {
-                    Text(if (state.isReceive) "Registrar otra" else "Otro lote")
-                }
-                Button(onClick = onDone, enabled = state.printStatus != PrintStatus.PRINTING, modifier = Modifier.weight(1f)) { Text("Listo") }
-            }
-        }
+        Image(bitmap = label, contentDescription = "Vista de la etiqueta", modifier = Modifier.padding(10.dp).size(170.dp))
     }
 }
 
 @Composable
-private fun MessageCard(text: String, positive: Boolean) {
-    val container = if (positive) RodvarSecondaryContainer else RodvarRedContainer
-    val tint = if (positive) RodvarSecondary else MaterialTheme.colorScheme.error
-    Card(colors = CardDefaults.cardColors(containerColor = container), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (positive) Icons.Filled.CheckCircle else Icons.Filled.WarningAmber, contentDescription = null, tint = tint)
-            Spacer(Modifier.width(10.dp))
-            Text(text, color = tint, style = MaterialTheme.typography.bodySmall)
+private fun ColumnScope.StockEntryResult(state: StockEntryUiState, actions: StockEntryActions) {
+    val printing = state.printStatus == PrintStatus.PRINTING
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+    ) {
+        IconTile(Icons.Filled.Check, tone = Tone.Green, size = 112.dp)
+        Text(
+            if (state.isReceive) "¡Guardado!" else "Etiquetas listas",
+            style = MaterialTheme.typography.headlineMedium,
+            textAlign = TextAlign.Center
+        )
+        state.product?.let {
+            Text(listOfNotNull(it.name, state.variantLabel).joinToString(" · "), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         }
+        if (state.isReceive) {
+            Text(
+                "+${state.quantity} a ${formatMoney(state.effectiveCostMxn)} cada uno" + (state.newStock?.let { " · ahora hay $it" } ?: ""),
+                style = MaterialTheme.typography.bodyLarge,
+                color = RodvarTextSecondary,
+                textAlign = TextAlign.Center
+            )
+        }
+        if (state.units.isEmpty()) {
+            if (state.isReceive) NoticeCard("Sin etiquetas. Las puedes imprimir después desde el foco.", tone = Tone.Gray)
+        } else when (state.printStatus) {
+            PrintStatus.PRINTING -> {
+                CircularProgressIndicator()
+                Text(state.busyMessage ?: "Imprimiendo…", style = MaterialTheme.typography.bodyLarge)
+            }
+            PrintStatus.DONE -> NoticeCard(
+                "Enviadas ${state.units.size} a ${state.printerName ?: "la impresora"}. Si no salen, imprime otra vez.",
+                tone = Tone.Green,
+                icon = Icons.Filled.Print
+            )
+            PrintStatus.FAILED -> NoticeCard(
+                (if (state.isReceive) "La entrada ya quedó guardada, pero no se pudo imprimir: " else "No se pudo imprimir: ") +
+                    (state.printError ?: "error desconocido"),
+                tone = Tone.Red
+            )
+            PrintStatus.IDLE -> Unit
+        }
+        state.error?.let { NoticeCard(it, tone = Tone.Red) }
+        if (state.units.isNotEmpty() && !printing) {
+            BigButton("Imprimir otra vez", actions.onRetryPrint, icon = Icons.Filled.Print, style = BigButtonStyle.White, height = 56.dp)
+        }
+    }
+    BottomDock {
+        BigButton("Listo", actions.onBack, icon = Icons.Filled.Check, enabled = !printing)
+        BigButton(
+            if (state.isReceive) "Registrar otra entrada" else "Hacer más etiquetas",
+            actions.onAnother,
+            style = BigButtonStyle.Ghost,
+            enabled = !printing,
+            height = 48.dp
+        )
     }
 }

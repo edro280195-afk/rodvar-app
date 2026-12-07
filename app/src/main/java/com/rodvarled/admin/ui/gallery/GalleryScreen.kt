@@ -118,8 +118,8 @@ private fun GalleryCreateDialog(
             Column {
                 androidx.compose.material3.OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Título (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 12.dp)) {
-                    PhotoCaptureField(label = "Antes", base64Value = before, onValueChange = { before = it })
-                    PhotoCaptureField(label = "Después *", base64Value = after, onValueChange = { after = it })
+                    PhotoCaptureField(label = "Antes", base64Value = before, onValueChange = { before = it }, modifier = Modifier.weight(1f))
+                    PhotoCaptureField(label = "Después *", base64Value = after, onValueChange = { after = it }, modifier = Modifier.weight(1f))
                 }
             }
         },

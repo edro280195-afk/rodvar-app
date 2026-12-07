@@ -2,6 +2,7 @@ package com.rodvarled.admin.ui.inventory
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rodvarled.admin.core.pricing.ChargeMath
 import com.rodvarled.admin.core.util.toUserMessage
 import com.rodvarled.admin.data.remote.dto.BulbTypeVariantSaveRequest
 import com.rodvarled.admin.data.remote.dto.ProductCategory
@@ -66,24 +67,40 @@ class ProductFormViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ProductFormUiState())
     val uiState = _uiState.asStateFlow()
 
+    /** Categoría del foco que se edita, por si la lista de categorías llega después que el foco. */
+    private var editingCategoryId: Int? = null
+    private var loadedId: Int? = null
+
     init {
-        viewModelScope.launch { repository.getCategories().onSuccess { _uiState.value = _uiState.value.copy(categories = it) } }
+        viewModelScope.launch {
+            repository.getCategories().onSuccess { categories ->
+                val state = _uiState.value
+                _uiState.value = state.copy(
+                    categories = categories,
+                    selectedCategory = state.selectedCategory ?: categories.find { it.id == editingCategoryId }
+                )
+            }
+        }
         viewModelScope.launch { repository.getBulbTypes().onSuccess { _uiState.value = _uiState.value.copy(bulbTypes = it) } }
     }
 
     fun loadForEdit(id: Int) {
+        // Al regresar a esta pantalla no se vuelve a cargar: se perderían los cambios sin guardar.
+        if (loadedId == id) return
+        loadedId = id
         _uiState.value = _uiState.value.copy(isEditMode = true, isLoading = true, productId = id)
         viewModelScope.launch {
             repository.getProduct(id)
                 .onSuccess { p ->
+                    editingCategoryId = p.categoryId
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         name = p.name,
                         slug = p.slug,
                         slugManuallyEdited = true,
                         description = p.description ?: "",
-                        price = p.price.toString(),
-                        cost = p.cost.toString(),
+                        price = ChargeMath.formatInput(p.price),
+                        cost = ChargeMath.formatInput(p.cost),
                         warrantyMonths = p.warrantyMonths.toString(),
                         lumens = p.lumens?.toString() ?: "",
                         colorTemperature = p.colorTemperature?.toString() ?: "",
@@ -97,11 +114,14 @@ class ProductFormViewModel @Inject constructor(
                         isActive = p.isActive,
                         selectedCategory = _uiState.value.categories.find { it.id == p.categoryId },
                         variants = p.variants.map {
-                            ProductVariantForm(it.bulbTypeId, it.bulbTypeName, it.stock.toString(), it.priceOverride?.toString() ?: "", it.costOverride?.toString() ?: "", it.lowStockThreshold?.toString() ?: "")
+                            ProductVariantForm(it.bulbTypeId, it.bulbTypeName, it.stock.toString(), it.priceOverride?.let(ChargeMath::formatInput) ?: "", it.costOverride?.let(ChargeMath::formatInput) ?: "", it.lowStockThreshold?.toString() ?: "")
                         }
                     )
                 }
-                .onFailure { _uiState.value = _uiState.value.copy(isLoading = false, error = it.toUserMessage()) }
+                .onFailure {
+                    loadedId = null
+                    _uiState.value = _uiState.value.copy(isLoading = false, error = it.toUserMessage())
+                }
         }
     }
 
