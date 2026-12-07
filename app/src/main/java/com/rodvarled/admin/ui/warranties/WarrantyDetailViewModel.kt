@@ -4,10 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rodvarled.admin.core.util.toUserMessage
-import com.rodvarled.admin.data.remote.dto.WarrantyDetail
-import com.rodvarled.admin.data.remote.dto.CreateWarrantyClaimRequest
 import com.rodvarled.admin.data.remote.dto.BulbTypeVariant
+import com.rodvarled.admin.data.remote.dto.CreateWarrantyClaimRequest
 import com.rodvarled.admin.data.remote.dto.ProductDetail
+import com.rodvarled.admin.data.remote.dto.WarrantyDetail
 import com.rodvarled.admin.data.repository.CatalogRepository
 import com.rodvarled.admin.data.repository.WarrantiesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -48,45 +48,50 @@ class WarrantyDetailViewModel @Inject constructor(
         }
     }
 
+    /** Si ya hay datos en pantalla se actualizan por debajo, sin volver a mostrar el círculo de carga. */
     fun load() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            val hasData = _uiState.value.warranty != null
+            _uiState.value = _uiState.value.copy(isLoading = !hasData, error = null)
             repository.getWarranty(warrantyId)
                 .onSuccess { _uiState.value = _uiState.value.copy(isLoading = false, warranty = it) }
-                .onFailure { _uiState.value = _uiState.value.copy(isLoading = false, error = it.toUserMessage()) }
+                .onFailure {
+                    _uiState.value = if (hasData) {
+                        _uiState.value.copy(isLoading = false, snackbarMessage = it.toUserMessage())
+                    } else {
+                        _uiState.value.copy(isLoading = false, error = it.toUserMessage())
+                    }
+                }
         }
     }
 
-    fun revoke() {
+    /** Hace un cambio en el servidor; `onSuccess` solo corre si salió bien. */
+    private fun <T> runAction(successMessage: String, onSuccess: () -> Unit = {}, action: suspend () -> Result<T>) {
+        if (_uiState.value.actionInProgress) return
+        _uiState.value = _uiState.value.copy(actionInProgress = true)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(actionInProgress = true)
-            repository.revoke(warrantyId)
-                .onSuccess { load(); _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = "Garantía revocada.") }
+            action()
+                .onSuccess {
+                    _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = successMessage)
+                    load()
+                    onSuccess()
+                }
                 .onFailure { _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = it.toUserMessage()) }
         }
     }
 
-    fun resetSignature() {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(actionInProgress = true)
-            repository.resetSignature(warrantyId)
-                .onSuccess { load(); _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = "Firma eliminada. El cliente puede firmar de nuevo.") }
-                .onFailure { _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = it.toUserMessage()) }
-        }
-    }
+    fun revoke() = runAction("Garantía anulada.") { repository.revoke(warrantyId) }
 
-    fun signWarranty(signatureBase64: String) {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(actionInProgress = true)
-            repository.sign(warrantyId, signatureBase64)
-                .onSuccess { load(); _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = "Garantía firmada correctamente.") }
-                .onFailure { _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = it.toUserMessage()) }
-        }
-    }
+    fun resetSignature(onSuccess: () -> Unit) =
+        runAction("Firma borrada. Ya puede firmar de nuevo.", onSuccess) { repository.resetSignature(warrantyId) }
+
+    fun signWarranty(signatureBase64: String, onSuccess: () -> Unit) =
+        runAction("Garantía firmada.", onSuccess) { repository.sign(warrantyId, signatureBase64) }
 
     fun delete() {
+        if (_uiState.value.actionInProgress) return
+        _uiState.value = _uiState.value.copy(actionInProgress = true)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(actionInProgress = true)
             repository.delete(warrantyId)
                 .onSuccess { _uiState.value = _uiState.value.copy(actionInProgress = false, deleted = true) }
                 .onFailure { _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = it.toUserMessage()) }
@@ -98,26 +103,19 @@ class WarrantyDetailViewModel @Inject constructor(
         product: ProductDetail?,
         variant: BulbTypeVariant?,
         quantity: Int,
-        laborCost: Double
-    ) {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(actionInProgress = true)
-            repository.createClaim(
-                warrantyId,
-                CreateWarrantyClaimRequest(
-                    reason = reason,
-                    productId = product?.id,
-                    productBulbTypeId = variant?.id,
-                    quantity = quantity,
-                    laborCost = laborCost
-                )
-            ).onSuccess {
-                load()
-                _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = "Garantía aplicada y costo registrado.")
-            }.onFailure {
-                _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = it.toUserMessage())
-            }
-        }
+        laborCost: Double,
+        onSuccess: () -> Unit
+    ) = runAction("Cambio registrado.", onSuccess) {
+        repository.createClaim(
+            warrantyId,
+            CreateWarrantyClaimRequest(
+                reason = reason,
+                productId = product?.id,
+                productBulbTypeId = variant?.id,
+                quantity = quantity,
+                laborCost = laborCost
+            )
+        )
     }
 
     fun consumeSnackbar() { _uiState.value = _uiState.value.copy(snackbarMessage = null) }

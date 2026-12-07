@@ -32,28 +32,41 @@ class CustomerDetailViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(CustomerDetailUiState())
     val uiState = _uiState.asStateFlow()
 
-    init { load() }
-
+    /**
+     * Carga la ficha. Si ya hay datos en pantalla se actualizan por debajo,
+     * sin volver a mostrar el círculo de carga (al regresar de editar o agendar).
+     */
     fun load() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            val hasData = _uiState.value.customer != null
+            _uiState.value = _uiState.value.copy(isLoading = !hasData, error = null)
             repository.getCustomer(customerId)
                 .onSuccess { _uiState.value = _uiState.value.copy(isLoading = false, customer = it) }
-                .onFailure { _uiState.value = _uiState.value.copy(isLoading = false, error = it.toUserMessage()) }
+                .onFailure {
+                    _uiState.value = if (hasData) {
+                        _uiState.value.copy(isLoading = false, snackbarMessage = it.toUserMessage())
+                    } else {
+                        _uiState.value.copy(isLoading = false, error = it.toUserMessage())
+                    }
+                }
         }
+        if (_uiState.value.portalUrl == null) loadPortalLink()
     }
 
     fun adjustPoints(delta: Int, reason: String) {
-        if (delta == 0 || reason.isBlank()) return
+        if (delta == 0 || reason.isBlank() || _uiState.value.actionInProgress) return
+        _uiState.value = _uiState.value.copy(actionInProgress = true)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(actionInProgress = true)
             repository.adjustPoints(customerId, delta, reason)
-                .onSuccess { load(); _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = "Puntos actualizados.") }
+                .onSuccess {
+                    _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = "Puntos actualizados.")
+                    load()
+                }
                 .onFailure { _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = it.toUserMessage()) }
         }
     }
 
-    fun loadPortalLink() {
+    private fun loadPortalLink() {
         viewModelScope.launch {
             repository.getPortalLink(customerId).onSuccess { _uiState.value = _uiState.value.copy(portalUrl = it.portalUrl) }
         }

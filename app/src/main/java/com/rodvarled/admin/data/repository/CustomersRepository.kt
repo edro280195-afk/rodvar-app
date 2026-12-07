@@ -50,7 +50,9 @@ class CustomersRepository @Inject constructor(
     }
 
     suspend fun adjustPoints(id: Int, delta: Int, reason: String) = safeApiCall {
-        api.adjustPoints(id, AdjustPointsRequest(delta, reason))
+        val result = api.adjustPoints(id, AdjustPointsRequest(delta, reason))
+        refresh()
+        result
     }
 
     suspend fun getPortalLink(id: Int) = safeApiCall { api.getPortalLink(id) }

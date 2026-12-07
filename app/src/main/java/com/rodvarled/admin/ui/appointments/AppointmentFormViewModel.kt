@@ -136,6 +136,23 @@ class AppointmentFormViewModel @Inject constructor(
         }
     }
 
+    private var loadedCustomerId: Int? = null
+
+    /** Cita para un cliente que ya existe: llega con su nombre, teléfono y dirección. */
+    fun loadForCustomer(id: Int) {
+        if (loadedCustomerId == id) return
+        loadedCustomerId = id
+        viewModelScope.launch {
+            customersRepository.getCustomer(id).onSuccess { customer ->
+                // Su último vehículo y domicilio de servicio salen del autocompletado.
+                val known = customersRepository.lookup(customer.phone).getOrNull()?.firstOrNull { it.id == id }
+                pickCustomerSuggestion(known ?: CustomerLookup(id = id, name = customer.name, phone = customer.phone))
+            }.onFailure {
+                _uiState.value = _uiState.value.copy(error = it.toUserMessage())
+            }
+        }
+    }
+
     fun loadForEdit(id: Int) {
         editingId = id
         _uiState.value = _uiState.value.copy(isEditMode = true, isLoading = true)

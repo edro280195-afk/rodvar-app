@@ -1,93 +1,130 @@
 package com.rodvarled.admin.ui.warranties
 
-import android.content.Intent
-import android.net.Uri
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.outlined.Chat
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Draw
+import androidx.compose.material.icons.outlined.FlashOn
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.StickyNote2
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
-import com.rodvarled.admin.ui.navigation.Screen
-import com.rodvarled.admin.core.util.PhoneUtils
-import com.rodvarled.admin.ui.appointments.formatAppointmentDate
-import com.rodvarled.admin.ui.components.CancelledBanner
-import com.rodvarled.admin.ui.components.ConfirmDialog
-import com.rodvarled.admin.ui.components.DetailRow
-import com.rodvarled.admin.ui.components.DropdownSelector
-import com.rodvarled.admin.ui.components.ErrorState
-import com.rodvarled.admin.ui.components.FullScreenLoading
-import com.rodvarled.admin.ui.components.QrCodeImage
-import com.rodvarled.admin.ui.components.SectionHeader
-import com.rodvarled.admin.ui.components.SignaturePad
-import com.rodvarled.admin.ui.components.StatusBadge
-import com.rodvarled.admin.ui.components.rememberSignaturePadState
-import com.rodvarled.admin.ui.theme.RodvarEmerald
-import com.rodvarled.admin.ui.theme.RodvarOutline
-import com.rodvarled.admin.ui.theme.RodvarPrimary
-import com.rodvarled.admin.ui.theme.RodvarSurface
-import com.rodvarled.admin.ui.theme.RodvarTextSecondary
-import com.rodvarled.admin.ui.theme.warrantyStatusStyle
-import kotlinx.coroutines.launch
 import com.rodvarled.admin.data.remote.dto.BulbTypeVariant
 import com.rodvarled.admin.data.remote.dto.ProductDetail
+import com.rodvarled.admin.data.remote.dto.WarrantyClaim
+import com.rodvarled.admin.data.remote.dto.WarrantyDetail
+import com.rodvarled.admin.ui.appointments.openWhatsApp
+import com.rodvarled.admin.ui.components.BigButton
+import com.rodvarled.admin.ui.components.BigButtonStyle
+import com.rodvarled.admin.ui.components.BigField
+import com.rodvarled.admin.ui.components.BigOption
+import com.rodvarled.admin.ui.components.BottomDock
+import com.rodvarled.admin.ui.components.ConfirmDialog
+import com.rodvarled.admin.ui.components.CountStepper
+import com.rodvarled.admin.ui.components.ErrorState
+import com.rodvarled.admin.ui.components.ExpandRow
+import com.rodvarled.admin.ui.components.FullScreenLoading
+import com.rodvarled.admin.ui.components.IconTile
+import com.rodvarled.admin.ui.components.ListCard
+import com.rodvarled.admin.ui.components.MoneyField
+import com.rodvarled.admin.ui.components.NoticeCard
+import com.rodvarled.admin.ui.components.Pill
+import com.rodvarled.admin.ui.components.ProductPickerSheet
+import com.rodvarled.admin.ui.components.QrCodeImage
+import com.rodvarled.admin.ui.components.ScreenHeader
+import com.rodvarled.admin.ui.components.SectionTitle
+import com.rodvarled.admin.ui.components.SignatureBox
+import com.rodvarled.admin.ui.components.SignaturePadState
+import com.rodvarled.admin.ui.components.SoftCard
+import com.rodvarled.admin.ui.components.SwitchRow
+import com.rodvarled.admin.ui.components.Tone
+import com.rodvarled.admin.ui.components.formatLongDate
+import com.rodvarled.admin.ui.components.formatMoney
+import com.rodvarled.admin.ui.components.rememberSignaturePadState
+import com.rodvarled.admin.ui.navigation.Screen
+import com.rodvarled.admin.ui.theme.RodvarLed
+import com.rodvarled.admin.ui.theme.RodvarNight
+import com.rodvarled.admin.ui.theme.RodvarNightBorder
+import com.rodvarled.admin.ui.theme.RodvarTextSecondary
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Lo que se está viendo dentro de una garantía. */
+enum class WarrantyPanel { Certificate, Sign, Claim }
+
+data class WarrantyActions(
+    val onBack: () -> Unit = {},
+    val onRetry: () -> Unit = {},
+    val onWhatsApp: () -> Unit = {},
+    val onSign: () -> Unit = {},
+    val onClaim: () -> Unit = {},
+    val onPhotos: () -> Unit = {},
+    val onCopyLink: () -> Unit = {},
+    val onSignAgain: () -> Unit = {},
+    val onRevoke: () -> Unit = {},
+    val onDelete: () -> Unit = {}
+)
+
+private enum class WarrantyConfirm { Revoke, SignAgain, Delete }
+
+private fun WarrantyDetail.publicUrl(): String? = publicToken?.let { WARRANTY_PORTAL_BASE_URL + it }
+
+private fun WarrantyDetail.state(): WarrantyState = warrantyState(isActive, isSigned, warrantyEnd)
+
 @Composable
 fun WarrantyDetailScreen(
     warrantyId: Int,
@@ -99,338 +136,497 @@ fun WarrantyDetailScreen(
     val clipboard = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var showRevokeConfirm by remember { mutableStateOf(false) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-    var showResetConfirm by remember { mutableStateOf(false) }
-    var showClaimDialog by remember { mutableStateOf(false) }
     val signatureState = rememberSignaturePadState()
-    var acceptedTerms by remember { mutableStateOf(false) }
+    var panel by rememberSaveable(warrantyId) { mutableStateOf(WarrantyPanel.Certificate) }
+    var accepted by rememberSaveable(warrantyId) { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf<WarrantyConfirm?>(null) }
 
     LaunchedEffect(uiState.snackbarMessage) {
         uiState.snackbarMessage?.let { scope.launch { snackbarHostState.showSnackbar(it) }; viewModel.consumeSnackbar() }
     }
     LaunchedEffect(uiState.deleted) { if (uiState.deleted) navController.popBackStack() }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { Text("Garantía Digital Oficial", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás") }
-                },
-                actions = {
-                    if (uiState.warranty != null) {
-                        IconButton(onClick = { showDeleteConfirm = true }) { Icon(Icons.Filled.Delete, contentDescription = "Eliminar", tint = MaterialTheme.colorScheme.error) }
+    fun openSigning() {
+        signatureState.clear()
+        accepted = false
+        panel = WarrantyPanel.Sign
+    }
+    val backToCertificate = { panel = WarrantyPanel.Certificate }
+    BackHandler(enabled = panel != WarrantyPanel.Certificate, onBack = backToCertificate)
+
+    val warranty = uiState.warranty
+    Column(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.weight(1f)) {
+            when {
+                warranty != null && panel == WarrantyPanel.Sign -> WarrantySignContent(
+                    warranty = warranty,
+                    signatureState = signatureState,
+                    accepted = accepted,
+                    onAcceptedChange = { accepted = it },
+                    saving = uiState.actionInProgress,
+                    onBack = backToCertificate,
+                    onSave = { signatureState.exportPngBase64()?.let { viewModel.signWarranty(it, backToCertificate) } }
+                )
+
+                warranty != null && panel == WarrantyPanel.Claim -> WarrantyClaimContent(
+                    warranty = warranty,
+                    products = uiState.products,
+                    saving = uiState.actionInProgress,
+                    onBack = backToCertificate,
+                    onSave = { claim ->
+                        viewModel.createClaim(claim.reason, claim.product, claim.variant, claim.quantity, claim.laborCost, backToCertificate)
                     }
-                }
-            )
+                )
+
+                else -> WarrantyCertificateContent(
+                    uiState = uiState,
+                    actions = WarrantyActions(
+                        onBack = { navController.popBackStack() },
+                        onRetry = viewModel::load,
+                        onWhatsApp = {
+                            val url = warranty?.publicUrl()
+                            if (warranty != null && url != null) {
+                                context.openWhatsApp(warranty.customerPhone, "Hola ${warranty.customerName}! Aquí está tu garantía digital oficial de Rodvar LED: $url")
+                            }
+                        },
+                        onSign = { openSigning() },
+                        onClaim = { panel = WarrantyPanel.Claim },
+                        onPhotos = { warranty?.let { navController.navigate(Screen.InstallationMedia.of(it.installationId)) } },
+                        onCopyLink = {
+                            warranty?.publicUrl()?.let {
+                                clipboard.setText(AnnotatedString(it))
+                                scope.launch { snackbarHostState.showSnackbar("Enlace copiado.") }
+                            }
+                        },
+                        onSignAgain = { confirm = WarrantyConfirm.SignAgain },
+                        onRevoke = { confirm = WarrantyConfirm.Revoke },
+                        onDelete = { confirm = WarrantyConfirm.Delete }
+                    )
+                )
+            }
         }
-    ) { padding ->
+        SnackbarHost(snackbarHostState)
+    }
+
+    when (confirm) {
+        WarrantyConfirm.Revoke -> ConfirmDialog(
+            title = "¿Anular la garantía?",
+            message = "La garantía dejará de valer.",
+            confirmLabel = "Anular",
+            isDanger = true,
+            onConfirm = { confirm = null; viewModel.revoke() },
+            onDismiss = { confirm = null }
+        )
+        WarrantyConfirm.SignAgain -> ConfirmDialog(
+            title = "¿Firmar otra vez?",
+            message = "Se borra la firma de ahora y tu cliente firma de nuevo.",
+            confirmLabel = "Borrar firma",
+            onConfirm = { confirm = null; viewModel.resetSignature { openSigning() } },
+            onDismiss = { confirm = null }
+        )
+        WarrantyConfirm.Delete -> ConfirmDialog(
+            title = "¿Borrar la garantía?",
+            message = "Se borra para siempre y no se puede deshacer.",
+            confirmLabel = "Borrar",
+            isDanger = true,
+            onConfirm = { confirm = null; viewModel.delete() },
+            onDismiss = { confirm = null }
+        )
+        null -> Unit
+    }
+}
+
+// ---------- Certificado ----------
+
+@Composable
+fun WarrantyCertificateContent(uiState: WarrantyDetailUiState, actions: WarrantyActions) {
+    val warranty = uiState.warranty
+    var showMore by rememberSaveable { mutableStateOf(false) }
+    var showQr by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader("Su garantía", onBack = actions.onBack)
         when {
-            uiState.isLoading -> FullScreenLoading(Modifier.padding(padding).fillMaxSize())
-            uiState.error != null -> ErrorState(uiState.error!!, onRetry = viewModel::load, modifier = Modifier.padding(padding).fillMaxSize())
-            uiState.warranty != null -> {
-                val warranty = uiState.warranty!!
-                val style = warrantyStatusStyle(warranty.isActive, warranty.isSigned)
-                val label = if (!warranty.isActive) "Revocada" else if (warranty.isSigned) "Activa / Firmada" else "Pendiente de Firma"
-                val publicUrl = warranty.publicToken?.let { WARRANTY_PORTAL_BASE_URL + it }
+            warranty == null && uiState.isLoading -> FullScreenLoading(Modifier.weight(1f).fillMaxWidth())
+            warranty == null -> ErrorState(
+                uiState.error ?: "No pude abrir esta garantía.",
+                onRetry = actions.onRetry,
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
+            else -> {
+                val state = warranty.state()
+                val url = warranty.publicUrl()
+                val canSign = state == WarrantyState.Unsigned
+                val canSend = url != null && warranty.customerPhone.isNotBlank() && warranty.customerPhone != "N/A"
 
                 Column(
-                    modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 4.dp)
                 ) {
-                    // Tarjeta Principal Certificado de Garantía con QR
-                    Card(
-                        shape = MaterialTheme.shapes.extraLarge,
-                        colors = CardDefaults.cardColors(containerColor = RodvarSurface),
-                        modifier = Modifier.fillMaxWidth().border(1.dp, RodvarOutline, MaterialTheme.shapes.extraLarge)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(24.dp).fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier.size(36.dp).background(RodvarPrimary.copy(alpha = 0.12f), CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = RodvarPrimary, modifier = Modifier.size(20.dp))
-                                    }
-                                    Spacer(modifier = Modifier.size(8.dp))
-                                    Text("RODVAR LED", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = RodvarPrimary)
-                                }
-                                StatusBadge(label, style)
-                            }
+                    Certificate(warranty, state, qrContent = url ?: "RODVAR_WARRANTY_${warranty.folio}", onShowQr = { showQr = true })
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                    warranty.items.forEach { item ->
+                        ListCard(
+                            title = "${item.quantity} × ${item.productName}",
+                            subtitle = "${item.warrantyMonths} meses con Rodvar · ${item.manufacturerWarrantyMonths} de fábrica",
+                            leading = { IconTile(Icons.Outlined.Lightbulb, tone = Tone.Amber, size = 44.dp) }
+                        )
+                    }
+                    if (!warranty.notes.isNullOrBlank()) {
+                        ListCard(
+                            title = warranty.notes,
+                            subtitle = "Notas",
+                            leading = { IconTile(Icons.Outlined.StickyNote2, tone = Tone.Gray, size = 44.dp) }
+                        )
+                    }
+                    ListCard(
+                        title = "Ver fotos del trabajo",
+                        onClick = actions.onPhotos,
+                        leading = { IconTile(Icons.Outlined.PhotoLibrary, size = 44.dp) },
+                        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = RodvarTextSecondary) }
+                    )
+                    BigButton("El foco falló: usar garantía", actions.onClaim, icon = Icons.Filled.Build, style = BigButtonStyle.Soft, height = 56.dp)
 
-                            Text(warranty.customerName, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
-                            Text(warranty.folio, style = MaterialTheme.typography.labelLarge, color = RodvarTextSecondary)
-
-                            Spacer(modifier = Modifier.height(20.dp))
-
-                            // Código QR Generado
-                            QrCodeImage(
-                                content = publicUrl ?: "RODVAR_WARRANTY_${warranty.folio}",
-                                sizeDp = 180.dp
-                            )
-
-                            Text(
-                                "Escanea este QR para validar autenticidad",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = RodvarTextSecondary,
-                                modifier = Modifier.padding(top = 8.dp)
-                            )
-                        }
+                    if (warranty.claims.isNotEmpty()) {
+                        SectionTitle("Veces que se usó (${warranty.claims.size})")
+                        warranty.claims.forEach { ClaimRow(it) }
                     }
 
-                    if (!warranty.isActive) {
-                        CancelledBanner(title = "Garantía revocada", reason = null)
+                    ExpandRow(
+                        text = "Más opciones",
+                        expanded = showMore,
+                        onClick = { showMore = !showMore },
+                        icon = if (showMore) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore
+                    )
+                    if (showMore) {
+                        MoreOptions(
+                            canCopy = url != null,
+                            canSignAgain = state == WarrantyState.Signed,
+                            canRevoke = warranty.isActive,
+                            busy = uiState.actionInProgress,
+                            actions = actions
+                        )
                     }
+                }
 
-                    // Detalle del Vehículo y Vigencia
-                    Card(
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(containerColor = RodvarSurface),
-                        modifier = Modifier.fillMaxWidth().border(1.dp, RodvarOutline, MaterialTheme.shapes.large)
-                    ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
-                            DetailRow("Vehículo", warranty.vehicleInfo)
-                            DetailRow(
-                                "Vigencia",
-                                "${formatAppointmentDate(warranty.warrantyStart)} – ${formatAppointmentDate(warranty.warrantyEnd)}",
-                                showDivider = warranty.notes.isNullOrBlank() && warranty.items.isEmpty()
-                            )
-                            if (!warranty.notes.isNullOrBlank()) {
-                                DetailRow("Notas", warranty.notes, showDivider = warranty.items.isEmpty())
-                            }
-
-                            if (warranty.items.isNotEmpty()) {
-                                SectionHeader("Productos cubiertos por la garantía")
-                                warranty.items.forEach { item ->
-                                    Text(
-                                        "• ${item.quantity}x ${item.productName} — ${item.warrantyMonths} meses Rodvar / ${item.manufacturerWarrantyMonths} meses fabricante",
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        modifier = Modifier.padding(vertical = 4.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    if (warranty.isActive && !warranty.isSigned) {
-                        Card(
-                            shape = MaterialTheme.shapes.large,
-                            colors = CardDefaults.cardColors(containerColor = RodvarSurface),
-                            modifier = Modifier.fillMaxWidth().border(1.dp, RodvarOutline, MaterialTheme.shapes.large)
-                        ) {
-                            Column(modifier = Modifier.padding(20.dp)) {
-                                SectionHeader("Firma Digital del Cliente")
-                                Surface(
-                                    shape = MaterialTheme.shapes.medium,
-                                    color = RodvarSurface,
-                                    modifier = Modifier.fillMaxWidth().border(1.dp, RodvarOutline, MaterialTheme.shapes.medium).padding(vertical = 4.dp)
-                                ) {
-                                    SignaturePad(state = signatureState, modifier = Modifier.fillMaxWidth().height(200.dp).padding(8.dp))
-                                }
-                                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                                    TextButton(onClick = { signatureState.clear() }) { Text("Limpiar Firma") }
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(checked = acceptedTerms, onCheckedChange = { acceptedTerms = it })
-                                    Text("El cliente acepta los términos de garantía de Rodvar LED.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                                }
-                                Button(
-                                    onClick = {
-                                        val sig = signatureState.exportPngBase64()
-                                        if (sig != null && acceptedTerms) viewModel.signWarranty(sig)
-                                    },
-                                    enabled = !uiState.actionInProgress && signatureState.hasSignature && acceptedTerms,
-                                    shape = MaterialTheme.shapes.medium,
-                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                                ) {
-                                    if (uiState.actionInProgress) CircularProgressIndicator(modifier = Modifier.height(20.dp), strokeWidth = 2.dp)
-                                    else Text("Firmar Garantía", fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
-
-                    Card(
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(containerColor = RodvarSurface),
-                        modifier = Modifier.fillMaxWidth().border(1.dp, RodvarOutline, MaterialTheme.shapes.large)
-                    ) {
-                        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            SectionHeader("Garantías aplicadas (${warranty.claims.size})")
-                            if (warranty.claims.isEmpty()) {
-                                Text("Todavía no hay reposiciones o reparaciones registradas.", color = RodvarTextSecondary)
-                            } else {
-                                warranty.claims.forEach { claim ->
-                                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Text(claim.folio, fontWeight = FontWeight.Bold)
-                                            Text("$${"%.2f".format(claim.totalCost ?: 0.0)}", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-                                        }
-                                        Text(claim.reason, style = MaterialTheme.typography.bodySmall)
-                                        Text("${claim.quantity} pieza(s) · ${claim.productName ?: "Solo mano de obra"}", style = MaterialTheme.typography.bodySmall, color = RodvarTextSecondary)
-                                    }
-                                    HorizontalDivider()
-                                }
-                            }
-                            OutlinedButton(
-                                onClick = { showClaimDialog = true },
-                                enabled = !uiState.actionInProgress,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Registrar garantía aplicada")
-                            }
-                        }
-                    }
-
-                    OutlinedButton(
-                        onClick = { navController.navigate(Screen.InstallationMedia.of(warranty.installationId)) },
-                        shape = MaterialTheme.shapes.large,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Fotos y videos del trabajo")
-                    }
-
-                    // Acciones de Compartir por WhatsApp
-                    if (publicUrl != null) {
-                        Button(
-                            onClick = {
-                                val message = "Hola ${warranty.customerName}! Aquí está tu garantía digital oficial de Rodvar LED: $publicUrl"
-                                val whatsAppUrl = PhoneUtils.buildWhatsAppUrl(warranty.customerPhone, message)
-                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(whatsAppUrl))) }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = RodvarEmerald),
-                            shape = MaterialTheme.shapes.large,
-                            modifier = Modifier.fillMaxWidth().height(50.dp)
-                        ) {
-                            Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                            Text("Compartir por WhatsApp", fontWeight = FontWeight.Bold)
-                        }
-
-                        OutlinedButton(
-                            onClick = { clipboard.setText(AnnotatedString(publicUrl)) },
-                            shape = MaterialTheme.shapes.large,
-                            modifier = Modifier.fillMaxWidth().height(48.dp)
-                        ) {
-                            Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                            Text("Copiar Enlace Digital")
-                        }
-                    }
-
-                    if (warranty.isActive) {
-                        if (warranty.isSigned) {
-                            OutlinedButton(onClick = { showResetConfirm = true }, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
-                                Text("Permitir Volver a Firmar")
-                            }
-                        }
-                        OutlinedButton(
-                            onClick = { showRevokeConfirm = true },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                            shape = MaterialTheme.shapes.large,
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)
-                        ) {
-                            Text("Revocar Garantía")
-                        }
+                BottomDock {
+                    if (canSign) BigButton("Que firme tu cliente", actions.onSign, icon = Icons.Outlined.Draw)
+                    if (canSend) {
+                        BigButton("Mandar por WhatsApp", actions.onWhatsApp, icon = Icons.Outlined.Chat, style = BigButtonStyle.Money, height = if (canSign) 56.dp else 64.dp)
                     }
                 }
             }
         }
     }
 
-    if (showRevokeConfirm) {
-        ConfirmDialog(
-            title = "Revocar garantía",
-            message = "La garantía dejará de estar activa. ¿Continuar?",
-            confirmLabel = "Revocar",
-            isDanger = true,
-            onConfirm = { showRevokeConfirm = false; viewModel.revoke() },
-            onDismiss = { showRevokeConfirm = false }
-        )
+    if (showQr && warranty != null) {
+        Dialog(onDismissRequest = { showQr = false }) {
+            SoftCard(onClick = { showQr = false }, color = Color.White, padding = 20.dp) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    QrCodeImage(content = warranty.publicUrl() ?: "RODVAR_WARRANTY_${warranty.folio}", sizeDp = 220.dp)
+                    Text(warranty.folio, style = MaterialTheme.typography.titleLarge)
+                    Text("Toca para cerrar", style = MaterialTheme.typography.bodyMedium, color = RodvarTextSecondary)
+                }
+            }
+        }
     }
-    if (showResetConfirm) {
-        ConfirmDialog(
-            title = "Restablecer firma",
-            message = "Se borrará la firma actual y el cliente podrá firmar de nuevo.",
-            confirmLabel = "Restablecer",
-            onConfirm = { showResetConfirm = false; viewModel.resetSignature() },
-            onDismiss = { showResetConfirm = false }
-        )
-    }
-    if (showDeleteConfirm) {
-        ConfirmDialog(
-            title = "Eliminar garantía",
-            message = "Esta acción es permanente y no se puede deshacer.",
-            confirmLabel = "Eliminar",
-            isDanger = true,
-            onConfirm = { showDeleteConfirm = false; viewModel.delete() },
-            onDismiss = { showDeleteConfirm = false }
-        )
-    }
-    if (showClaimDialog) {
-        var reason by remember { mutableStateOf("") }
-        var quantity by remember { mutableStateOf("1") }
-        var laborCost by remember { mutableStateOf("0") }
-        var selectedProduct by remember { mutableStateOf<ProductDetail?>(null) }
-        var selectedVariant by remember { mutableStateOf<BulbTypeVariant?>(null) }
+}
 
-        AlertDialog(
-            onDismissRequest = { if (!uiState.actionInProgress) showClaimDialog = false },
-            title = { Text("Registrar garantía aplicada") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("El costo se congela para que aparezca en tus métricas y no se mezcle con ventas.", style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(value = reason, onValueChange = { reason = it }, label = { Text("Motivo") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-                    DropdownSelector(
-                        label = "Producto repuesto (opcional)",
-                        items = uiState.products,
-                        selected = selectedProduct,
-                        labelOf = { it.name },
-                        onSelect = { selectedProduct = it; selectedVariant = null },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (selectedProduct?.variants?.isNotEmpty() == true) {
-                        DropdownSelector(
-                            label = "Variante / socket",
-                            items = selectedProduct!!.variants,
-                            selected = selectedVariant,
-                            labelOf = { it.bulbTypeName },
-                            onSelect = { selectedVariant = it },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedTextField(value = quantity, onValueChange = { quantity = it }, label = { Text("Cantidad") }, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = laborCost, onValueChange = { laborCost = it }, label = { Text("Mano de obra") }, modifier = Modifier.weight(1f))
+@Composable
+private fun Certificate(warranty: WarrantyDetail, state: WarrantyState, qrContent: String, onShowQr: () -> Unit) {
+    SoftCard(color = RodvarNight, contentColor = Color.White) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
+                Pill(
+                    if (state == WarrantyState.Signed) "Activa y firmada" else state.label,
+                    tone = state.tone,
+                    icon = if (state == WarrantyState.Signed) Icons.Filled.Check else null
+                )
+                Text(
+                    warranty.customerName,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp, lineHeight = 29.sp),
+                    modifier = Modifier.padding(top = 10.dp)
+                )
+                Text(warranty.vehicleInfo, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB9C6EA))
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(onClickLabel = "Ver el código en grande", onClick = onShowQr)
+            ) {
+                QrCodeImage(content = qrContent, sizeDp = 68.dp)
+            }
+        }
+        Canvas(modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp).height(2.dp)) {
+            drawLine(
+                color = RodvarNightBorder,
+                start = Offset(0f, size.height / 2),
+                end = Offset(size.width, size.height / 2),
+                strokeWidth = size.height,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 12f))
+            )
+        }
+        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            CertificateFact(
+                if (state == WarrantyState.Expired) "Venció el" else "Vale hasta",
+                formatLongDate(warranty.warrantyEnd),
+                Alignment.Start
+            )
+            CertificateFact("Folio", warranty.folio, Alignment.End)
+        }
+    }
+}
+
+@Composable
+private fun CertificateFact(label: String, value: String, alignment: Alignment.Horizontal) {
+    Column(horizontalAlignment = alignment) {
+        Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold), color = RodvarLed)
+        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold))
+    }
+}
+
+@Composable
+private fun ClaimRow(claim: WarrantyClaim) {
+    val pieces = claim.productName?.let { "${claim.quantity} × $it" } ?: "Solo mano de obra"
+    val date = claim.createdAt?.let { " · ${formatLongDate(it)}" }.orEmpty()
+    ListCard(
+        title = claim.reason,
+        subtitle = "${claim.folio}$date\n$pieces",
+        leading = { IconTile(Icons.Filled.Build, tone = Tone.Gray, size = 42.dp) },
+        trailing = {
+            Text(formatMoney(claim.totalCost ?: 0.0), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = Tone.Red.content)
+        }
+    )
+}
+
+@Composable
+private fun MoreOptions(canCopy: Boolean, canSignAgain: Boolean, canRevoke: Boolean, busy: Boolean, actions: WarrantyActions) {
+    val options = buildList {
+        if (canCopy) add(WarrantyOption("Copiar enlace", Icons.Filled.ContentCopy, BigButtonStyle.White, actions.onCopyLink))
+        if (canSignAgain) add(WarrantyOption("Firmar otra vez", Icons.Filled.Edit, BigButtonStyle.White, actions.onSignAgain))
+        if (canRevoke) add(WarrantyOption("Anular", Icons.Outlined.Close, BigButtonStyle.Danger, actions.onRevoke))
+        add(WarrantyOption("Borrar", Icons.Filled.Delete, BigButtonStyle.Danger, actions.onDelete))
+    }
+    options.chunked(2).forEach { pair ->
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            pair.forEach { option ->
+                BigButton(option.label, option.onClick, Modifier.weight(1f), icon = option.icon, style = option.style, enabled = !busy, height = 52.dp)
+            }
+        }
+    }
+}
+
+private data class WarrantyOption(val label: String, val icon: ImageVector, val style: BigButtonStyle, val onClick: () -> Unit)
+
+// ---------- Firmar ----------
+
+@Composable
+fun WarrantySignContent(
+    warranty: WarrantyDetail,
+    signatureState: SignaturePadState,
+    accepted: Boolean,
+    onAcceptedChange: (Boolean) -> Unit,
+    saving: Boolean,
+    onBack: () -> Unit,
+    onSave: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader("Que firme aquí", subtitle = "${warranty.customerName} · ${warranty.folio}", onBack = onBack)
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)
+        ) {
+            SignatureBox(signatureState, warranty.customerName, Modifier.fillMaxWidth().weight(1f, fill = false).height(260.dp))
+            SwitchRow(
+                title = "Acepta la garantía",
+                subtitle = "Está de acuerdo con las condiciones de Rodvar LED",
+                checked = accepted,
+                onCheckedChange = onAcceptedChange
+            )
+        }
+        BottomDock {
+            BigButton(
+                text = when {
+                    !signatureState.hasSignature -> "Falta la firma"
+                    !accepted -> "Falta que acepte"
+                    else -> "Guardar firma"
+                },
+                onClick = onSave,
+                icon = Icons.Filled.Check,
+                style = BigButtonStyle.Money,
+                enabled = signatureState.hasSignature && accepted,
+                loading = saving
+            )
+        }
+    }
+}
+
+// ---------- Usar la garantía ----------
+
+data class ClaimDraft(
+    val reason: String,
+    val product: ProductDetail?,
+    val variant: BulbTypeVariant?,
+    val quantity: Int,
+    val laborCost: Double
+)
+
+private const val OTHER_PROBLEM = "Otra cosa"
+
+private val PROBLEMS = listOf(
+    "No prende" to Icons.Outlined.Close,
+    "Parpadea" to Icons.Outlined.FlashOn,
+    "Alumbra poco" to Icons.Outlined.Lightbulb,
+    OTHER_PROBLEM to Icons.Filled.Edit
+)
+
+@Composable
+fun WarrantyClaimContent(
+    warranty: WarrantyDetail,
+    products: List<ProductDetail>,
+    saving: Boolean,
+    onBack: () -> Unit,
+    onSave: (ClaimDraft) -> Unit
+) {
+    var problem by rememberSaveable { mutableStateOf<String?>(null) }
+    var detail by rememberSaveable { mutableStateOf("") }
+    var quantity by rememberSaveable { mutableIntStateOf(1) }
+    var laborCost by rememberSaveable { mutableDoubleStateOf(0.0) }
+    var product by remember { mutableStateOf<ProductDetail?>(null) }
+    var variant by remember { mutableStateOf<BulbTypeVariant?>(null) }
+    var touchedProduct by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
+
+    // Se propone el foco de la garantía solo si no hay que adivinar la medida.
+    LaunchedEffect(products) {
+        if (!touchedProduct && product == null) {
+            val installed = warranty.items.singleOrNull()?.productName
+            product = products.firstOrNull { it.name == installed && it.variants.isEmpty() }
+        }
+    }
+
+    val state = warranty.state()
+    val reason = when {
+        problem == null -> ""
+        problem == OTHER_PROBLEM -> detail.trim()
+        detail.isBlank() -> problem.orEmpty()
+        else -> "$problem: ${detail.trim()}"
+    }
+
+    Column(modifier = Modifier.fillMaxSize().imePadding()) {
+        ScreenHeader("Usar la garantía", subtitle = "${warranty.customerName} · ${warranty.folio}", onBack = onBack)
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 4.dp)
+        ) {
+            if (state == WarrantyState.Voided || state == WarrantyState.Expired) {
+                NoticeCard(if (state == WarrantyState.Voided) "Ojo: esta garantía está anulada." else "Ojo: esta garantía ya venció.")
+            }
+            SectionTitle("¿Qué le pasó?")
+            PROBLEMS.chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    pair.forEach { (label, icon) ->
+                        BigOption(problem == label, icon, label, { problem = label }, Modifier.weight(1f), minHeight = 88.dp)
                     }
                 }
+            }
+            if (problem != null) {
+                BigField(
+                    value = detail,
+                    onValueChange = { detail = it },
+                    label = if (problem == OTHER_PROBLEM) "Cuéntame qué pasó" else "Algo más (opcional)",
+                    singleLine = false
+                )
+            }
+
+            SectionTitle("¿Le cambiaste el foco?")
+            ClaimProduct(
+                product = product,
+                variant = variant,
+                quantity = quantity,
+                onQuantityChange = { quantity = it },
+                onPick = { picking = true },
+                onRemove = { product = null; variant = null; touchedProduct = true; quantity = 1 }
+            )
+            MoneyField(value = laborCost, onValueChange = { laborCost = it }, label = "Mano de obra que te costó")
+            Text(
+                "El costo se anota en tus ganancias. Tus existencias no cambian.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = RodvarTextSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        BottomDock {
+            BigButton(
+                text = when {
+                    problem == null -> "Elige qué le pasó"
+                    reason.isBlank() -> "Cuéntame qué pasó"
+                    else -> "Registrar el cambio"
+                },
+                onClick = { onSave(ClaimDraft(reason, product, variant, quantity, laborCost)) },
+                icon = Icons.Filled.Check,
+                enabled = reason.isNotBlank(),
+                loading = saving
+            )
+        }
+    }
+
+    if (picking) {
+        ProductPickerSheet(
+            products = products,
+            countOf = { _, _ -> 0 },
+            onPick = { picked, pickedVariant ->
+                product = picked
+                variant = pickedVariant
+                touchedProduct = true
+                picking = false
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.createClaim(
-                            reason = reason.trim(),
-                            product = selectedProduct,
-                            variant = selectedVariant,
-                            quantity = quantity.toIntOrNull() ?: 1,
-                            laborCost = laborCost.toDoubleOrNull() ?: 0.0
-                        )
-                        showClaimDialog = false
-                    },
-                    enabled = reason.isNotBlank() && (quantity.toIntOrNull() ?: 0) > 0 && !uiState.actionInProgress
-                ) { Text("Guardar") }
-            },
-            dismissButton = { TextButton(onClick = { showClaimDialog = false }, enabled = !uiState.actionInProgress) { Text("Cancelar") } }
+            onDismiss = { picking = false },
+            title = "¿Qué foco le pusiste?",
+            onlyInStock = false
         )
+    }
+}
+
+@Composable
+private fun ClaimProduct(
+    product: ProductDetail?,
+    variant: BulbTypeVariant?,
+    quantity: Int,
+    onQuantityChange: (Int) -> Unit,
+    onPick: () -> Unit,
+    onRemove: () -> Unit
+) {
+    if (product == null) {
+        BigButton("Elegir el foco que le puse", onPick, icon = Icons.Outlined.Lightbulb, style = BigButtonStyle.White, height = 56.dp)
+        return
+    }
+    SoftCard(padding = 14.dp, radius = 24.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(product.name, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold))
+                variant?.let { Text(it.bulbTypeName, style = MaterialTheme.typography.bodyMedium, color = RodvarTextSecondary) }
+            }
+            CountStepper(
+                value = quantity,
+                onMinus = { onQuantityChange(quantity - 1) },
+                onPlus = { onQuantityChange(quantity + 1) },
+                what = "foco",
+                canMinus = quantity > 1
+            )
+        }
+        Row {
+            BigButton("Cambiar foco", onPick, Modifier.weight(1f), style = BigButtonStyle.Ghost, height = 48.dp)
+            BigButton("No le cambié", onRemove, Modifier.weight(1f), style = BigButtonStyle.GhostDanger, height = 48.dp)
+        }
     }
 }

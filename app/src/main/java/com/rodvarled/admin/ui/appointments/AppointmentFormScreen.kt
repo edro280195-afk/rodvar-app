@@ -70,6 +70,7 @@ fun AppointmentFormScreen(
     appointmentId: Int?,
     quoteId: Int? = null,
     navController: NavHostController,
+    customerId: Int? = null,
     viewModel: AppointmentFormViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -82,6 +83,9 @@ fun AppointmentFormScreen(
     }
     LaunchedEffect(quoteId) {
         if (appointmentId == null) quoteId?.let(viewModel::loadFromQuote)
+    }
+    LaunchedEffect(customerId) {
+        if (appointmentId == null && quoteId == null) customerId?.let(viewModel::loadForCustomer)
     }
     LaunchedEffect(uiState.saved) {
         if (uiState.saved) navController.popBackStack()
@@ -144,7 +148,12 @@ fun AppointmentFormScreen(
             vehicle = vehicle,
             actions = actions,
             // Desde una cotización ya se sabe quién y qué: se empieza por el día.
-            startStep = if (quoteId != null) 3 else 1,
+            // Desde la ficha de un cliente ya se sabe quién: se empieza por el servicio.
+            startStep = when {
+                quoteId != null -> 3
+                customerId != null -> 2
+                else -> 1
+            },
             onClose = onClose,
             onSave = viewModel::save
         )

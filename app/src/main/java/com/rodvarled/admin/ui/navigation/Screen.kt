@@ -9,10 +9,11 @@ sealed class Screen(val route: String) {
     object AppointmentDetail : Screen("appointments/{id}") {
         fun of(id: Int) = "appointments/$id"
     }
-    object AppointmentForm : Screen("appointments/form?id={id}&quoteId={quoteId}") {
+    object AppointmentForm : Screen("appointments/form?id={id}&quoteId={quoteId}&customerId={customerId}") {
         fun create() = "appointments/form"
         fun edit(id: Int) = "appointments/form?id=$id"
         fun fromQuote(id: Int) = "appointments/form?quoteId=$id"
+        fun forCustomer(id: Int) = "appointments/form?customerId=$id"
     }
     object CompleteInstallation : Screen("appointments/{id}/complete") {
         fun of(id: Int) = "appointments/$id/complete"
@@ -29,6 +30,12 @@ sealed class Screen(val route: String) {
     object CustomersList : Screen("customers")
     object CustomerDetail : Screen("customers/{id}") {
         fun of(id: Int) = "customers/$id"
+    }
+
+    /** Alta de un cliente, o cambio de sus datos si llega con id. */
+    object CustomerForm : Screen("customer-form?id={id}") {
+        fun create() = "customer-form"
+        fun edit(id: Int) = "customer-form?id=$id"
     }
 
     object InventoryList : Screen("inventory")

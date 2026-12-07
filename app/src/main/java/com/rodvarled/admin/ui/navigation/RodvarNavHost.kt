@@ -17,6 +17,7 @@ import com.rodvarled.admin.ui.appointments.AppointmentsListScreen
 import com.rodvarled.admin.ui.appointments.CompleteInstallationScreen
 import com.rodvarled.admin.ui.compatibility.CompatibilityScreen
 import com.rodvarled.admin.ui.customers.CustomerDetailScreen
+import com.rodvarled.admin.ui.customers.CustomerFormScreen
 import com.rodvarled.admin.ui.customers.CustomersListScreen
 import com.rodvarled.admin.ui.dashboard.DashboardScreen
 import com.rodvarled.admin.ui.gallery.GalleryScreen
@@ -66,12 +67,14 @@ fun RodvarNavHost(navController: NavHostController, modifier: Modifier = Modifie
             Screen.AppointmentForm.route,
             arguments = listOf(
                 navArgument("id") { type = NavType.IntType; defaultValue = -1 },
-                navArgument("quoteId") { type = NavType.IntType; defaultValue = -1 }
+                navArgument("quoteId") { type = NavType.IntType; defaultValue = -1 },
+                navArgument("customerId") { type = NavType.IntType; defaultValue = -1 }
             )
         ) { backStackEntry ->
             val id = backStackEntry.arguments?.getInt("id")?.takeIf { it > 0 }
             val quoteId = backStackEntry.arguments?.getInt("quoteId")?.takeIf { it > 0 }
-            AppointmentFormScreen(appointmentId = id, quoteId = quoteId, navController = navController)
+            val customerId = backStackEntry.arguments?.getInt("customerId")?.takeIf { it > 0 }
+            AppointmentFormScreen(appointmentId = id, quoteId = quoteId, customerId = customerId, navController = navController)
         }
         composable(
             Screen.CompleteInstallation.route,
@@ -107,6 +110,13 @@ fun RodvarNavHost(navController: NavHostController, modifier: Modifier = Modifie
         ) { backStackEntry ->
             val id = backStackEntry.arguments?.getInt("id") ?: return@composable
             CustomerDetailScreen(customerId = id, navController = navController)
+        }
+
+        composable(
+            Screen.CustomerForm.route,
+            arguments = listOf(navArgument("id") { type = NavType.IntType; defaultValue = -1 })
+        ) {
+            CustomerFormScreen(navController = navController)
         }
 
         composable(Screen.InventoryList.route) {
