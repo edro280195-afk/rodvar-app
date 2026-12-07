@@ -2,45 +2,47 @@ package com.rodvarled.admin.ui.media
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,10 +60,30 @@ import coil3.compose.AsyncImage
 import com.rodvarled.admin.core.media.MediaKind
 import com.rodvarled.admin.core.media.MediaStage
 import com.rodvarled.admin.data.remote.dto.InstallationMedia
-import android.net.Uri
+import com.rodvarled.admin.ui.components.BigButton
+import com.rodvarled.admin.ui.components.BigButtonStyle
+import com.rodvarled.admin.ui.components.BottomDock
+import com.rodvarled.admin.ui.components.ChoicePill
+import com.rodvarled.admin.ui.components.ConfirmDialog
+import com.rodvarled.admin.ui.components.EmptyState
+import com.rodvarled.admin.ui.components.FullScreenLoading
+import com.rodvarled.admin.ui.components.NoticeCard
+import com.rodvarled.admin.ui.components.ScreenHeader
+import com.rodvarled.admin.ui.components.Tone
+import com.rodvarled.admin.ui.theme.RodvarNight
+import com.rodvarled.admin.ui.theme.RodvarTextPrimary
 
-/** Todas las fotos y videos de una instalación: ver, agregar más y borrar. */
-@OptIn(ExperimentalMaterial3Api::class)
+data class InstallationMediaActions(
+    val onBack: () -> Unit = {},
+    val onFilter: (MediaStage?) -> Unit = {},
+    val onOpen: (InstallationMedia) -> Unit = {},
+    val onDelete: (InstallationMedia) -> Unit = {},
+    val onPhoto: () -> Unit = {},
+    val onVideo: () -> Unit = {},
+    val onGallery: () -> Unit = {}
+)
+
+/** Todas las fotos y videos de un trabajo: ver, agregar más y borrar. */
 @Composable
 fun InstallationMediaScreen(
     navController: NavHostController,
@@ -70,130 +92,151 @@ fun InstallationMediaScreen(
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    var filter by rememberSaveable { mutableStateOf<MediaStage?>(null) }
     var viewingPhoto by remember { mutableStateOf<InstallationMedia?>(null) }
     var confirmDelete by remember { mutableStateOf<InstallationMedia?>(null) }
+    val capture = rememberMediaCapture(state.knownStages, viewModel::addAndUpload)
 
     LaunchedEffect(state.message) {
         state.message?.let {
-            snackbarHostState.showSnackbar(it)
             viewModel.consumeMessage()
+            snackbarHostState.showSnackbar(it)
         }
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("Fotos y videos", fontWeight = FontWeight.Bold)
-                        val subtitle = listOfNotNull(state.folio, state.customerName).joinToString(" · ")
-                        if (subtitle.isNotBlank()) {
-                            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Box(modifier = Modifier.fillMaxSize()) {
+        InstallationMediaContent(
+            state = state,
+            filter = filter,
+            importing = capture.importing,
+            captureError = capture.error,
+            actions = InstallationMediaActions(
+                onBack = { navController.popBackStack() },
+                onFilter = { filter = it },
+                onOpen = { media ->
+                    if (MediaKind.fromApi(media.kind) == MediaKind.VIDEO) {
+                        try {
+                            context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(media.url), "video/*"))
+                        } catch (_: ActivityNotFoundException) {
+                            // Sin reproductor instalado no hay nada más que hacer.
                         }
+                    } else {
+                        viewingPhoto = media
                     }
                 },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
-                    }
-                }
+                onDelete = { confirmDelete = it },
+                onPhoto = capture.takePhoto,
+                onVideo = capture.recordVideo,
+                onGallery = capture.pickFromGallery
             )
-        }
-    ) { padding ->
-        if (state.isLoading) {
-            Box(modifier = Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            return@Scaffold
-        }
-
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(110.dp),
-            modifier = Modifier.padding(padding).fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Agregar más", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
-                    MediaPickerSection(
-                        items = emptyList(),
-                        onAdd = viewModel::addAndUpload,
-                        onRemove = {},
-                        onStageChange = { _, _ -> },
-                        knownStages = state.knownStages
-                    )
-                }
-            }
-
-            state.error?.let { message ->
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-
-            if (state.media.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(
-                        "Todavía no hay fotos ni videos de este trabajo.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 16.dp)
-                    )
-                }
-            }
-
-            items(state.media, key = { it.id }) { media ->
-                RemoteMediaTile(
-                    media = media,
-                    onOpen = {
-                        if (MediaKind.fromApi(media.kind) == MediaKind.VIDEO) {
-                            try {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(media.url), "video/*")
-                                )
-                            } catch (_: ActivityNotFoundException) {
-                                // Sin reproductor instalado no hay nada más que hacer.
-                            }
-                        } else {
-                            viewingPhoto = media
-                        }
-                    },
-                    onDelete = { confirmDelete = media }
-                )
-            }
-        }
+        )
+        SnackbarHost(snackbarHostState, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding())
     }
 
     viewingPhoto?.let { photo ->
         Dialog(onDismissRequest = { viewingPhoto = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-                AsyncImage(
-                    model = photo.url,
-                    contentDescription = "Foto",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
-                )
-                IconButton(onClick = { viewingPhoto = null }, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)) {
-                    Icon(Icons.Filled.Close, contentDescription = "Cerrar", tint = Color.White)
+                AsyncImage(model = photo.url, contentDescription = "Foto", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                Surface(
+                    onClick = { viewingPhoto = null },
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.White,
+                    contentColor = RodvarTextPrimary,
+                    modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp).size(52.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Close, contentDescription = "Cerrar") }
                 }
             }
         }
     }
 
     confirmDelete?.let { media ->
-        AlertDialog(
-            onDismissRequest = { confirmDelete = null },
-            title = { Text("¿Eliminar este archivo?") },
-            text = { Text("Se borra de este trabajo y ya no se podrá recuperar.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.delete(media)
-                    confirmDelete = null
-                }) { Text("Eliminar", color = MaterialTheme.colorScheme.error) }
+        ConfirmDialog(
+            title = if (MediaKind.fromApi(media.kind) == MediaKind.VIDEO) "¿Borrar este video?" else "¿Borrar esta foto?",
+            message = "Después no se puede recuperar.",
+            confirmLabel = "Sí, borrar",
+            dismissLabel = "No, regresar",
+            isDanger = true,
+            onConfirm = {
+                viewModel.delete(media)
+                confirmDelete = null
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancelar") } }
+            onDismiss = { confirmDelete = null }
         )
+    }
+}
+
+@Composable
+fun InstallationMediaContent(
+    state: InstallationMediaUiState,
+    filter: MediaStage?,
+    importing: Boolean,
+    captureError: String?,
+    actions: InstallationMediaActions
+) {
+    val stages = MediaStage.entries.filter { it in state.knownStages }
+    // Si se borró lo último de una etapa, se vuelve a ver todo.
+    val active = filter?.takeIf { it in stages }
+    val visible = state.media.filter { active == null || MediaStage.fromApi(it.stage) == active }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader(
+            "Fotos del trabajo",
+            subtitle = listOfNotNull(state.customerName, state.folio).joinToString(" · ").takeIf(String::isNotBlank),
+            onBack = actions.onBack
+        )
+        if (stages.size > 1) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 10.dp)
+            ) {
+                item { ChoicePill(active == null, "Todas", { actions.onFilter(null) }, minHeight = 44.dp) }
+                items(stages) { stage ->
+                    ChoicePill(active == stage, stage.label, { actions.onFilter(stage) }, minHeight = 44.dp)
+                }
+            }
+        }
+
+        if (state.isLoading) {
+            FullScreenLoading(Modifier.weight(1f).fillMaxWidth())
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            ) {
+                state.error?.let { item(span = { GridItemSpan(maxLineSpan) }) { NoticeCard(it, tone = Tone.Red) } }
+                captureError?.let { item(span = { GridItemSpan(maxLineSpan) }) { NoticeCard(it, tone = Tone.Red) } }
+                if (state.media.isEmpty() && state.error == null) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        EmptyState(
+                            title = "Todavía no hay fotos",
+                            subtitle = "Las que tomes se suben solas.",
+                            icon = Icons.Filled.PhotoCamera,
+                            modifier = Modifier.aspectRatio(0.9f)
+                        )
+                    }
+                }
+                items(visible, key = { it.id }) { media ->
+                    RemoteMediaTile(media, onOpen = { actions.onOpen(media) }, onDelete = { actions.onDelete(media) })
+                }
+            }
+        }
+
+        BottomDock {
+            BigButton(
+                if (state.media.isEmpty()) "Tomar foto" else "Tomar otra foto",
+                actions.onPhoto,
+                icon = Icons.Filled.PhotoCamera,
+                loading = importing
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BigButton("Video", actions.onVideo, Modifier.weight(1f), icon = Icons.Filled.Videocam, style = BigButtonStyle.White, enabled = !importing, height = 52.dp)
+                BigButton("Galería", actions.onGallery, Modifier.weight(1f), icon = Icons.Filled.PhotoLibrary, style = BigButtonStyle.White, enabled = !importing, height = 52.dp)
+            }
+        }
     }
 }
 
@@ -204,9 +247,9 @@ private fun RemoteMediaTile(media: InstallationMedia, onOpen: () -> Unit, onDele
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(1f)
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .aspectRatio(1.15f)
+            .clip(RoundedCornerShape(22.dp))
+            .background(RodvarNight)
             .clickable(onClick = onOpen)
     ) {
         AsyncImage(
@@ -215,41 +258,29 @@ private fun RemoteMediaTile(media: InstallationMedia, onOpen: () -> Unit, onDele
             contentScale = ContentScale.Crop,
             modifier = Modifier.matchParentSize()
         )
-
         if (isVideo) {
-            Box(modifier = Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.PlayCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
-            }
-            media.durationSeconds?.let {
-                Text(
-                    formatDuration(it),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).background(Color(0x99000000), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
-                )
-            }
+            Icon(Icons.Filled.PlayCircle, contentDescription = null, tint = Color.White, modifier = Modifier.align(Alignment.Center).size(44.dp))
         }
-
-        IconButton(onClick = onDelete, modifier = Modifier.align(Alignment.TopEnd).size(32.dp)) {
-            Icon(
-                Icons.Filled.Delete,
-                contentDescription = "Eliminar",
-                tint = Color.White,
-                modifier = Modifier.background(Color(0x99000000), RoundedCornerShape(50)).padding(4.dp).size(16.dp)
-            )
-        }
-
         Surface(
-            shape = RoundedCornerShape(topEnd = 10.dp),
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.align(Alignment.BottomStart)
+            onClick = onDelete,
+            shape = RoundedCornerShape(14.dp),
+            color = Color(0xB3000000),
+            contentColor = Color.White,
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(40.dp)
         ) {
-            Text(
-                MediaStage.fromApi(media.stage).label,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-            )
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Delete, contentDescription = "Borrar", modifier = Modifier.size(20.dp))
+            }
         }
+        Text(
+            listOfNotNull(MediaStage.fromApi(media.stage).label, media.durationSeconds?.takeIf { isVideo }?.let { formatDuration(it) }).joinToString(" · "),
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+            color = RodvarTextPrimary,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(10.dp)
+                .background(Color.White, RoundedCornerShape(99.dp))
+                .padding(horizontal = 11.dp, vertical = 6.dp)
+        )
     }
 }

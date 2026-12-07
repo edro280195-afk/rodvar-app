@@ -22,6 +22,11 @@ class LabelPrinter @Inject constructor(
 
     fun hasPermission(): Boolean = NiimbotB1Printer.hasPermission(context)
 
+    /** Deja de recordar la impresora: la próxima vez se busca de nuevo. */
+    fun forget() {
+        prefs.edit().remove(KEY_ADDRESS).remove(KEY_NAME).apply()
+    }
+
     /**
      * Imprime una etiqueta por unidad (`copies` veces cada una) y devuelve el nombre de la impresora usada.
      * Lanza una excepción con un mensaje para el usuario si no se pudo imprimir.

@@ -34,7 +34,7 @@ class ReportsViewModel @Inject constructor(
 
     fun selectRange(days: Int) {
         if (days == _uiState.value.selectedDays && _uiState.value.report != null) return
-        _uiState.value = _uiState.value.copy(selectedDays = days)
+        _uiState.value = _uiState.value.copy(selectedDays = days, report = null)
         load()
     }
 
@@ -47,7 +47,8 @@ class ReportsViewModel @Inject constructor(
             val to = today.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC).toString()
             reportsRepository.getPricingReport(from, to)
                 .onSuccess { report ->
-                    _uiState.value = _uiState.value.copy(isLoading = false, report = report)
+                    // Si ya se pidió otro rango, esta respuesta llegó tarde.
+                    if (days == _uiState.value.selectedDays) _uiState.value = _uiState.value.copy(isLoading = false, report = report)
                 }
                 .onFailure { error ->
                     _uiState.value = _uiState.value.copy(isLoading = false, error = error.toUserMessage())

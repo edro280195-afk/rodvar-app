@@ -15,7 +15,10 @@ data class ReviewsUiState(
     val isLoading: Boolean = true,
     val reviews: List<ReviewDto> = emptyList(),
     val error: String? = null
-)
+) {
+    val pending: List<ReviewDto> get() = reviews.filterNot { it.isApproved }
+    val published: List<ReviewDto> get() = reviews.filter { it.isApproved }
+}
 
 @HiltViewModel
 class ReviewsViewModel @Inject constructor(
@@ -31,20 +34,29 @@ class ReviewsViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             repository.getAll()
-                .onSuccess { _uiState.value = _uiState.value.copy(isLoading = false, reviews = it.sortedBy { r -> r.isApproved }) }
+                .onSuccess { _uiState.value = _uiState.value.copy(isLoading = false, reviews = it) }
                 .onFailure { _uiState.value = _uiState.value.copy(isLoading = false, error = it.toUserMessage()) }
         }
     }
 
     fun approve(id: Int, approved: Boolean) {
         viewModelScope.launch {
-            repository.approve(id, approved).onSuccess { refresh() }
+            repository.approve(id, approved)
+                .onSuccess {
+                    _uiState.value = _uiState.value.copy(
+                        error = null,
+                        reviews = _uiState.value.reviews.map { if (it.id == id) it.copy(isApproved = approved) else it }
+                    )
+                }
+                .onFailure { _uiState.value = _uiState.value.copy(error = it.toUserMessage()) }
         }
     }
 
     fun delete(id: Int) {
         viewModelScope.launch {
-            repository.delete(id).onSuccess { refresh() }
+            repository.delete(id)
+                .onSuccess { _uiState.value = _uiState.value.copy(error = null, reviews = _uiState.value.reviews.filterNot { it.id == id }) }
+                .onFailure { _uiState.value = _uiState.value.copy(error = it.toUserMessage()) }
         }
     }
 }

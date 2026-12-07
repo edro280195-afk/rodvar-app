@@ -17,7 +17,10 @@ data class GalleryUiState(
     val isLoading: Boolean = true,
     val items: List<GalleryItemDto> = emptyList(),
     val error: String? = null,
-    val isSaving: Boolean = false
+    val isSaving: Boolean = false,
+    val saveError: String? = null,
+    /** Sube cada vez que se publica una foto, para cerrar la hoja. */
+    val savedCount: Int = 0
 )
 
 @HiltViewModel
@@ -39,28 +42,43 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
-    fun toggleFeatured(item: GalleryItemDto) {
-        viewModelScope.launch {
-            repository.updateMetadata(item.id, UpdateGalleryMetadataRequest(item.title, !item.isFeatured, item.isActive)).onSuccess { refresh() }
-        }
-    }
+    fun toggleFeatured(item: GalleryItemDto) = change(item.copy(isFeatured = !item.isFeatured))
 
-    fun toggleActive(item: GalleryItemDto) {
+    fun toggleActive(item: GalleryItemDto) = change(item.copy(isActive = !item.isActive))
+
+    private fun change(updated: GalleryItemDto) {
         viewModelScope.launch {
-            repository.updateMetadata(item.id, UpdateGalleryMetadataRequest(item.title, item.isFeatured, !item.isActive)).onSuccess { refresh() }
+            repository.updateMetadata(updated.id, UpdateGalleryMetadataRequest(updated.title, updated.isFeatured, updated.isActive))
+                .onSuccess {
+                    _uiState.value = _uiState.value.copy(
+                        error = null,
+                        items = _uiState.value.items.map { if (it.id == updated.id) updated else it }
+                    )
+                }
+                .onFailure { _uiState.value = _uiState.value.copy(error = it.toUserMessage()) }
         }
     }
 
     fun delete(id: Int) {
-        viewModelScope.launch { repository.delete(id).onSuccess { refresh() } }
+        viewModelScope.launch {
+            repository.delete(id)
+                .onSuccess { _uiState.value = _uiState.value.copy(error = null, items = _uiState.value.items.filterNot { it.id == id }) }
+                .onFailure { _uiState.value = _uiState.value.copy(error = it.toUserMessage()) }
+        }
     }
 
     fun create(title: String?, beforeBase64: String?, afterBase64: String) {
+        if (_uiState.value.isSaving) return
+        _uiState.value = _uiState.value.copy(isSaving = true, saveError = null)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isSaving = true)
             repository.create(CreateGalleryItemRequest(title, beforeBase64, afterBase64))
-                .onSuccess { _uiState.value = _uiState.value.copy(isSaving = false); refresh() }
-                .onFailure { _uiState.value = _uiState.value.copy(isSaving = false, error = it.toUserMessage()) }
+                .onSuccess {
+                    _uiState.value = _uiState.value.copy(isSaving = false, savedCount = _uiState.value.savedCount + 1)
+                    refresh()
+                }
+                .onFailure { _uiState.value = _uiState.value.copy(isSaving = false, saveError = it.toUserMessage()) }
         }
     }
+
+    fun clearSaveError() { _uiState.value = _uiState.value.copy(saveError = null) }
 }
