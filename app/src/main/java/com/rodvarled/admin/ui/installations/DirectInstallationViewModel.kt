@@ -15,7 +15,6 @@ import com.rodvarled.admin.data.remote.dto.CreateDirectInstallationItem
 import com.rodvarled.admin.data.remote.dto.CreateDirectInstallationRequest
 import com.rodvarled.admin.data.remote.dto.CustomerLookup
 import com.rodvarled.admin.data.remote.dto.DEFAULT_HOME_VISIT_FEE
-import com.rodvarled.admin.data.remote.dto.DirectInstallationResponse
 import com.rodvarled.admin.data.remote.dto.InventoryUnit
 import com.rodvarled.admin.data.remote.dto.ProductDetail
 import com.rodvarled.admin.data.remote.dto.SERVICE_TYPE_INSTALLATION
@@ -26,6 +25,11 @@ import com.rodvarled.admin.data.repository.InstallationsRepository
 import com.rodvarled.admin.data.repository.InventoryRepository
 import com.rodvarled.admin.data.repository.SettingsRepository
 import com.rodvarled.admin.data.repository.VehiclesRepository
+import com.rodvarled.admin.data.repository.WarrantiesRepository
+import com.rodvarled.admin.ui.charge.ChargeDone
+import com.rodvarled.admin.ui.charge.ChargeFlowState
+import com.rodvarled.admin.ui.charge.InstallationChecklistItem
+import com.rodvarled.admin.ui.charge.jobNotes
 import com.rodvarled.admin.ui.components.VehicleSearcher
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -58,10 +62,29 @@ data class DirectInstallationUiState(
     val technicianNotes: String = "",
     /** Fotos y videos del trabajo: se guardan en el teléfono y se suben solos al registrar. */
     val media: List<LocalMedia> = emptyList(),
+    val installationChecks: Set<InstallationChecklistItem> = emptySet(),
+    val acceptedTerms: Boolean = false,
 
-    val completed: DirectInstallationResponse? = null
+    /** Cuando ya se cobró: lo que enseña la pantalla "¡Listo!". */
+    val done: ChargeDone? = null
 ) {
     val isRevision: Boolean get() = serviceType == SERVICE_TYPE_REVISION
+
+    fun toFlowState() = ChargeFlowState(
+        customerName = customerName.trim(),
+        charge = charge,
+        homeVisitFee = homeVisitFee,
+        paymentMethod = paymentMethod,
+        vehiclePlate = vehiclePlate,
+        vehicleColor = vehicleColor,
+        notes = technicianNotes,
+        checks = installationChecks,
+        acceptedTerms = acceptedTerms,
+        media = media,
+        availableProducts = availableProducts,
+        isSubmitting = isSaving,
+        error = error
+    )
 }
 
 @HiltViewModel
@@ -72,7 +95,8 @@ class DirectInstallationViewModel @Inject constructor(
     private val catalogRepository: CatalogRepository,
     private val inventoryRepository: InventoryRepository,
     private val settingsRepository: SettingsRepository,
-    private val mediaScheduler: MediaUploadScheduler
+    private val mediaScheduler: MediaUploadScheduler,
+    private val warrantiesRepository: WarrantiesRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DirectInstallationUiState())
@@ -150,6 +174,15 @@ class DirectInstallationViewModel @Inject constructor(
     fun onColorChange(value: String) { _uiState.value = _uiState.value.copy(vehicleColor = value) }
     fun onPaymentMethodChange(value: String) { _uiState.value = _uiState.value.copy(paymentMethod = value) }
     fun onNotesChange(value: String) { _uiState.value = _uiState.value.copy(technicianNotes = value) }
+    fun onInstallationCheckChange(item: InstallationChecklistItem, checked: Boolean) {
+        val state = _uiState.value
+        val checks = if (checked) state.installationChecks + item else state.installationChecks - item
+        _uiState.value = state.copy(installationChecks = checks, error = null)
+    }
+    fun checkAll() {
+        _uiState.value = _uiState.value.copy(installationChecks = InstallationChecklistItem.entries.toSet(), error = null)
+    }
+    fun onAcceptedTermsChange(value: Boolean) { _uiState.value = _uiState.value.copy(acceptedTerms = value, error = null) }
 
     // ----- Fotos y videos -----
 
@@ -190,7 +223,13 @@ class DirectInstallationViewModel @Inject constructor(
 
     fun addProduct(product: ProductDetail, variant: BulbTypeVariant?) {
         val state = _uiState.value
-        _uiState.value = state.copy(charge = ChargeMath.withAddedLine(state.charge, product.toChargeLine(variant)), error = null)
+        // Agregar un foco implica instalar: si estaba en "solo revisión", pasa a instalación.
+        val base = if (state.isRevision) ChargeState() else state.charge
+        _uiState.value = state.copy(
+            serviceType = SERVICE_TYPE_INSTALLATION,
+            charge = ChargeMath.withAddedLine(base, product.toChargeLine(variant)),
+            error = null
+        )
     }
 
     fun onUnitPriceChange(key: String, price: Double) = updateCharge { ChargeMath.withUnitPrice(it, key, price) }
@@ -238,8 +277,10 @@ class DirectInstallationViewModel @Inject constructor(
         )
     }
 
-    fun submit() {
+    /** Registra el trabajo y, si el cliente ya firmó, guarda la firma en su garantía. */
+    fun submit(signatureBase64: String?) {
         val state = _uiState.value
+        if (state.isSaving || state.done != null) return
         if (state.customerName.isBlank() || state.customerPhone.isBlank()) {
             _uiState.value = state.copy(error = "El nombre y el teléfono del cliente son obligatorios.")
             return
@@ -263,7 +304,7 @@ class DirectInstallationViewModel @Inject constructor(
                 vehicleTrimId = vehicleSearcher.selectedTrimId,
                 vehiclePlate = state.vehiclePlate.ifBlank { null },
                 vehicleColor = state.vehicleColor.ifBlank { null },
-                technicianNotes = state.technicianNotes.ifBlank { null },
+                technicianNotes = jobNotes(state.technicianNotes, if (state.isRevision) emptySet() else state.installationChecks),
                 paymentMethod = state.paymentMethod,
                 totalAmount = charge.total,
                 serviceType = state.serviceType,
@@ -275,18 +316,47 @@ class DirectInstallationViewModel @Inject constructor(
                 }
             )
 
-            installationsRepository.createDirectInstallation(request)
-                .onSuccess { response ->
-                    // Las fotos y videos (opcionales) se suben en segundo plano, ya con la instalación creada.
-                    if (state.media.isNotEmpty()) {
-                        mediaScheduler.enqueue(response.installationId, state.media)
-                        mediaHandedOff = true
-                    }
-                    _uiState.value = _uiState.value.copy(isSaving = false, completed = response)
-                }
-                .onFailure {
-                    _uiState.value = _uiState.value.copy(isSaving = false, error = it.toUserMessage())
-                }
+            val response = installationsRepository.createDirectInstallation(request).getOrElse {
+                _uiState.value = _uiState.value.copy(isSaving = false, error = it.toUserMessage())
+                return@launch
+            }
+
+            // Las fotos y videos (opcionales) se suben en segundo plano, ya con la instalación creada.
+            if (state.media.isNotEmpty()) {
+                mediaScheduler.enqueue(response.installationId, state.media)
+                mediaHandedOff = true
+            }
+
+            var isSigned = false
+            var warning: String? = null
+            val warrantyId = response.warrantyId
+            if (warrantyId != null && !signatureBase64.isNullOrBlank()) {
+                warrantiesRepository.sign(warrantyId, signatureBase64)
+                    .onSuccess { isSigned = true }
+                    .onFailure { warning = "La firma no se guardó: ${it.toUserMessage()} Pídele que firme desde la garantía." }
+            }
+
+            val name = state.customerName.trim()
+            val shareMessage = when {
+                warrantyId == null -> "¡Hola $name! Tu revisión ${response.folio} quedó registrada. En tu portal de Rodvar LED puedes ver tus puntos y tu historial: ${response.portalUrl}"
+                isSigned -> "¡Hola $name! Tu instalación ${response.folio} quedó registrada. En tu portal de Rodvar LED puedes consultar tu garantía, ver tus puntos y tu historial: ${response.portalUrl}"
+                else -> "¡Hola $name! Tu instalación ${response.folio} quedó registrada. En tu portal de Rodvar LED puedes consultar y firmar tu garantía, ver tus puntos y tu historial: ${response.portalUrl}"
+            }
+            _uiState.value = _uiState.value.copy(
+                isSaving = false,
+                done = ChargeDone(
+                    customerName = name,
+                    customerPhone = state.customerPhone.trim(),
+                    total = response.totalAmount,
+                    points = response.pointsEarned,
+                    warrantyId = warrantyId,
+                    warrantyFolio = response.warrantyFolio,
+                    isSigned = isSigned,
+                    shareMessage = shareMessage,
+                    warning = warning,
+                    hasMedia = mediaHandedOff
+                )
+            )
         }
     }
 }

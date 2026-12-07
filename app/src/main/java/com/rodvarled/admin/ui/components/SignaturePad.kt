@@ -9,22 +9,42 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Draw
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.rodvarled.admin.ui.theme.RodvarOnRedContainer
+import com.rodvarled.admin.ui.theme.RodvarOutline
+import com.rodvarled.admin.ui.theme.RodvarRedContainer
+import com.rodvarled.admin.ui.theme.RodvarTextSecondary
 import java.io.ByteArrayOutputStream
 
 /** Estado hoisted del pad de firma: guarda los trazos y sabe exportarse a PNG base64. */
@@ -110,12 +130,20 @@ fun rememberSignaturePadState(): SignaturePadState = remember { SignaturePadStat
 @Composable
 fun SignaturePad(
     state: SignaturePadState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** false cuando va dentro de otra caja que ya pone el fondo y el marco. */
+    framed: Boolean = true
 ) {
-    Canvas(
-        modifier = modifier
+    val frame = if (framed) {
+        Modifier
             .background(Color.White, RoundedCornerShape(12.dp))
             .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+    } else {
+        Modifier
+    }
+    Canvas(
+        modifier = modifier
+            .then(frame)
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = { offset -> state.startStroke(offset) },
@@ -145,6 +173,55 @@ fun SignaturePad(
             path.moveTo(inProgress.first().x, inProgress.first().y)
             for (point in inProgress.drop(1)) path.lineTo(point.x, point.y)
             drawPath(path, color = Color.Black, style = Stroke(width = 6f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        }
+    }
+}
+
+/** Hoja de firma: recuadro grande con su renglón, el nombre de quien firma y un botón para borrar. */
+@Composable
+fun SignatureBox(state: SignaturePadState, signerName: String, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(30.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(Color.White)
+            .border(3.dp, RodvarOutline, shape)
+    ) {
+        if (!state.hasSignature) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.align(Alignment.Center)
+            ) {
+                Icon(Icons.Outlined.Draw, contentDescription = null, tint = RodvarTextSecondary, modifier = Modifier.size(44.dp))
+                Text("Firma aquí con el dedo", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = RodvarTextSecondary)
+            }
+        }
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(start = 26.dp, end = 26.dp, bottom = 44.dp)
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(Color(0xFFC3CCE0))
+        )
+        Text(
+            signerName,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+            color = RodvarTextSecondary,
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 26.dp, bottom = 18.dp)
+        )
+        SignaturePad(state = state, framed = false, modifier = Modifier.fillMaxSize())
+        if (state.hasSignature) {
+            Surface(
+                onClick = { state.clear() },
+                shape = RoundedCornerShape(16.dp),
+                color = RodvarRedContainer,
+                contentColor = RodvarOnRedContainer,
+                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
+            ) {
+                Text("Borrar", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+            }
         }
     }
 }

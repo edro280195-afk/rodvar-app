@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
@@ -25,15 +26,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.FlashOn
-import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,11 +46,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
@@ -59,11 +64,19 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
-import com.rodvarled.admin.ui.navigation.Screen
-import kotlinx.coroutines.suspendCancellableCoroutine
+import com.rodvarled.admin.ui.charge.OPEN_PRODUCT_LIST_KEY
+import com.rodvarled.admin.ui.charge.SCANNED_UNIT_KEY
+import com.rodvarled.admin.ui.components.BackButton
+import com.rodvarled.admin.ui.components.BigButton
+import com.rodvarled.admin.ui.components.BigButtonStyle
+import com.rodvarled.admin.ui.components.LightSystemBarIcons
+import com.rodvarled.admin.ui.components.NoticeCard
+import com.rodvarled.admin.ui.components.Tone
+import com.rodvarled.admin.ui.theme.RodvarLed
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.coroutines.resume
+
+private val ScannerNight = Color(0xFF04070F)
 
 @Composable
 fun QrScannerScreen(navController: NavHostController) {
@@ -76,45 +89,87 @@ fun QrScannerScreen(navController: NavHostController) {
     var torchEnabled by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasPermission = granted
-        if (!granted) cameraError = "Permite la cámara para leer el QR del producto."
+        if (!granted) cameraError = "Permite la cámara para leer la etiqueta."
     }
 
     LaunchedEffect(Unit) {
         if (!hasPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    QrScannerContent(
+        torchEnabled = torchEnabled,
+        error = cameraError,
+        onTorchToggle = { torchEnabled = !torchEnabled },
+        onBack = { navController.popBackStack() },
+        onPickFromList = {
+            navController.previousBackStackEntry?.savedStateHandle?.set(OPEN_PRODUCT_LIST_KEY, true)
+            navController.popBackStack()
+        }
+    ) {
         if (hasPermission) {
             CameraPreview(
                 lifecycleOwner = lifecycleOwner,
                 torchEnabled = torchEnabled,
                 onError = { cameraError = it },
                 onCode = { code ->
-                    navController.previousBackStackEntry?.savedStateHandle?.set("scannedInventoryUnit", code)
+                    navController.previousBackStackEntry?.savedStateHandle?.set(SCANNED_UNIT_KEY, code)
                     navController.popBackStack()
                 }
             )
         }
+    }
+}
 
-        Column(Modifier.fillMaxSize().padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                IconButton(onClick = { navController.popBackStack() }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Atrás", tint = Color.White)
-                }
-                Text("Leer etiqueta Rodvar", style = MaterialTheme.typography.titleLarge, color = Color.White, modifier = Modifier.weight(1f))
-                IconButton(onClick = { torchEnabled = !torchEnabled }) {
-                    Icon(Icons.Filled.FlashOn, "Linterna", tint = if (torchEnabled) Color(0xFFFFD54F) else Color.White)
-                }
+@Composable
+fun QrScannerContent(
+    torchEnabled: Boolean,
+    error: String?,
+    onTorchToggle: () -> Unit,
+    onBack: () -> Unit,
+    onPickFromList: () -> Unit,
+    camera: @Composable () -> Unit
+) {
+    LightSystemBarIcons(navigationBar = true)
+    Box(Modifier.fillMaxSize().background(ScannerNight)) {
+        camera()
+
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp)
+            ) {
+                BackButton(onBack, dark = true)
+                Text("Leer etiqueta", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 25.sp), color = Color.White)
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center, modifier = Modifier.fillMaxSize().weight(1f)) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp)
+            ) {
                 ScannerFrame()
-                Surface(color = Color.Black.copy(alpha = 0.62f), shape = RoundedCornerShape(18.dp), modifier = Modifier.padding(top = 22.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
-                        Icon(Icons.Filled.QrCodeScanner, null, tint = Color(0xFF69B7FF), modifier = Modifier.size(22.dp))
-                        Text("Alinea el QR dentro del recuadro", color = Color.White, modifier = Modifier.padding(start = 10.dp))
+                Surface(color = Color.Black.copy(alpha = 0.55f), contentColor = Color.White, shape = RoundedCornerShape(24.dp)) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
+                    ) {
+                        Text("Pon la etiqueta en el cuadro", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                        Text("El foco se agrega solo.", style = MaterialTheme.typography.bodyLarge, color = Color(0xFFB9C6EA))
                     }
                 }
-                cameraError?.let { Text(it, color = Color(0xFFFF8A80), modifier = Modifier.padding(top = 14.dp)) }
+                error?.let { NoticeCard(it, tone = Tone.Red) }
+            }
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp)
+            ) {
+                BigButton(
+                    if (torchEnabled) "Apagar luz" else "Prender luz",
+                    onTorchToggle,
+                    icon = Icons.Filled.FlashOn,
+                    style = if (torchEnabled) BigButtonStyle.Led else BigButtonStyle.Dusk
+                )
+                BigButton("Mejor elijo de la lista", onPickFromList, icon = Icons.Filled.Search, style = BigButtonStyle.DarkOutline, height = 56.dp)
             }
         }
     }
@@ -130,20 +185,30 @@ private fun ScannerFrame() {
         label = "scanner-line"
     )
     Canvas(Modifier.size(280.dp)) {
-        val stroke = 4.dp.toPx()
-        val corner = 28.dp.toPx()
+        val stroke = 6.dp.toPx()
+        val arm = 54.dp.toPx()
+        val radius = 24.dp.toPx()
         val width = size.width
         val height = size.height
-        val color = Color(0xFF63B3FF)
-        drawLine(color, androidx.compose.ui.geometry.Offset(0f, corner), androidx.compose.ui.geometry.Offset(0f, 0f), strokeWidth = stroke)
-        drawLine(color, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(corner, 0f), strokeWidth = stroke)
-        drawLine(color, androidx.compose.ui.geometry.Offset(width - corner, 0f), androidx.compose.ui.geometry.Offset(width, 0f), strokeWidth = stroke)
-        drawLine(color, androidx.compose.ui.geometry.Offset(width, 0f), androidx.compose.ui.geometry.Offset(width, corner), strokeWidth = stroke)
-        drawLine(color, androidx.compose.ui.geometry.Offset(0f, height - corner), androidx.compose.ui.geometry.Offset(0f, height), strokeWidth = stroke)
-        drawLine(color, androidx.compose.ui.geometry.Offset(0f, height), androidx.compose.ui.geometry.Offset(corner, height), strokeWidth = stroke)
-        drawLine(color, androidx.compose.ui.geometry.Offset(width - corner, height), androidx.compose.ui.geometry.Offset(width, height), strokeWidth = stroke)
-        drawLine(color, androidx.compose.ui.geometry.Offset(width, height), androidx.compose.ui.geometry.Offset(width, height - corner), strokeWidth = stroke)
-        drawLine(Color.White.copy(alpha = 0.9f), androidx.compose.ui.geometry.Offset(12.dp.toPx(), height * linePosition), androidx.compose.ui.geometry.Offset(width - 12.dp.toPx(), height * linePosition), strokeWidth = 2.dp.toPx())
+
+        // Cuatro esquinas redondeadas color LED.
+        fun corner(x: Float, y: Float, dx: Float, dy: Float) {
+            val path = Path().apply {
+                moveTo(x, y + dy * arm)
+                lineTo(x, y + dy * radius)
+                quadraticTo(x, y, x + dx * radius, y)
+                lineTo(x + dx * arm, y)
+            }
+            drawPath(path, RodvarLed, style = Stroke(width = stroke, cap = StrokeCap.Round))
+        }
+        corner(0f, 0f, 1f, 1f)
+        corner(width, 0f, -1f, 1f)
+        corner(0f, height, 1f, -1f)
+        corner(width, height, -1f, -1f)
+
+        val y = height * linePosition
+        drawLine(RodvarLed.copy(alpha = 0.3f), Offset(20.dp.toPx(), y), Offset(width - 20.dp.toPx(), y), strokeWidth = 12.dp.toPx(), cap = StrokeCap.Round)
+        drawLine(RodvarLed, Offset(20.dp.toPx(), y), Offset(width - 20.dp.toPx(), y), strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round)
     }
 }
 
@@ -163,12 +228,18 @@ private fun CameraPreview(
             BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
         )
     }
+    var camera by remember { mutableStateOf<Camera?>(null) }
 
-    DisposableEffect(lifecycleOwner, torchEnabled) {
+    // La cámara se arma una sola vez. La linterna va aparte: antes, al prenderla, se cerraba el lector.
+    DisposableEffect(lifecycleOwner) {
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
+        var provider: ProcessCameraProvider? = null
+        var disposed = false
         cameraProviderFuture.addListener({
+            if (disposed) return@addListener
             runCatching {
                 val cameraProvider = cameraProviderFuture.get()
+                provider = cameraProvider
                 val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
                 val analysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -190,15 +261,20 @@ private fun CameraPreview(
                         .addOnCompleteListener { imageProxy.close() }
                 }
                 cameraProvider.unbindAll()
-                val camera = cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
-                camera.cameraControl.enableTorch(torchEnabled)
+                camera = cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
             }.onFailure { onError("No se pudo iniciar la cámara. Revisa el permiso e inténtalo nuevamente.") }
         }, ContextCompat.getMainExecutor(context))
 
         onDispose {
+            disposed = true
+            provider?.unbindAll()
             scanner.close()
             executor.shutdown()
         }
+    }
+
+    LaunchedEffect(camera, torchEnabled) {
+        camera?.cameraControl?.enableTorch(torchEnabled)
     }
 
     AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())

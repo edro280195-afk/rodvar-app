@@ -23,22 +23,16 @@ import com.rodvarled.admin.data.repository.InventoryRepository
 import com.rodvarled.admin.data.repository.QuotesRepository
 import com.rodvarled.admin.data.repository.SettingsRepository
 import com.rodvarled.admin.data.repository.WarrantiesRepository
+import com.rodvarled.admin.ui.charge.ChargeDone
+import com.rodvarled.admin.ui.charge.ChargeFlowState
+import com.rodvarled.admin.ui.charge.InstallationChecklistItem
+import com.rodvarled.admin.ui.charge.jobNotes
+import com.rodvarled.admin.ui.warranties.WARRANTY_PORTAL_BASE_URL
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-
-val PAYMENT_METHODS = listOf("Efectivo", "Tarjeta", "Transferencia")
-
-enum class InstallationChecklistItem(val title: String, val detail: String) {
-    VEHICLE_FITMENT("Compatibilidad del foco con el vehículo", "Confirma socket, tipo de faro y variante."),
-    CONNECTION("Conexión, polaridad y sujeción", "Revisa conectores y adaptadores firmes."),
-    LIGHT_FUNCTIONS("Funciones de iluminación aplicables", "Prueba baja, alta, DRL o nieblas según el trabajo."),
-    FLICKER_AND_WARNINGS("Parpadeos y alertas del tablero", "Comprueba estabilidad y avisos después del encendido."),
-    BEAM_PATTERN("Patrón y altura del haz", "Verifica visibilidad y que no deslumbre."),
-    HOUSING_SEAL("Tapas, sellos y cableado", "Confirma que el faro quedó cerrado y sin cables atrapados.")
-}
 
 data class CompleteInstallationUiState(
     val isLoading: Boolean = true,
@@ -60,7 +54,8 @@ data class CompleteInstallationUiState(
     val media: List<LocalMedia> = emptyList(),
     val isSubmitting: Boolean = false,
     val error: String? = null,
-    val completedWarrantyId: Int? = null
+    /** Cuando ya se cobró: lo que enseña la pantalla "¡Listo!". */
+    val done: ChargeDone? = null
 ) {
     /** La cita se agendó como revisión a domicilio. */
     val isRevision: Boolean get() = appointment?.isRevision == true
@@ -68,7 +63,23 @@ data class CompleteInstallationUiState(
     /** Revisión sin productos: solo se cobra la visita, no hay garantía ni firma. */
     val isVisitOnly: Boolean get() = isRevision && charge.lines.isEmpty()
     val installationChecklistComplete: Boolean
-        get() = InstallationChecklistItem.values().all(installationChecks::contains)
+        get() = InstallationChecklistItem.entries.all(installationChecks::contains)
+
+    fun toFlowState() = ChargeFlowState(
+        customerName = appointment?.customerName.orEmpty(),
+        charge = charge,
+        homeVisitFee = homeVisitFee,
+        paymentMethod = paymentMethod,
+        vehiclePlate = vehiclePlate,
+        vehicleColor = vehicleColor,
+        notes = technicianNotes,
+        checks = installationChecks,
+        acceptedTerms = acceptedTerms,
+        media = media,
+        availableProducts = availableProducts,
+        isSubmitting = isSubmitting,
+        error = error
+    )
 }
 
 @HiltViewModel
@@ -154,7 +165,10 @@ class CompleteInstallationViewModel @Inject constructor(
         val checks = if (checked) state.installationChecks + item else state.installationChecks - item
         _uiState.value = state.copy(installationChecks = checks, error = null)
     }
-    fun onAcceptedTermsChange(value: Boolean) { _uiState.value = _uiState.value.copy(acceptedTerms = value) }
+    fun checkAll() {
+        _uiState.value = _uiState.value.copy(installationChecks = InstallationChecklistItem.entries.toSet(), error = null)
+    }
+    fun onAcceptedTermsChange(value: Boolean) { _uiState.value = _uiState.value.copy(acceptedTerms = value, error = null) }
 
     // ----- Fotos y videos -----
 
@@ -236,6 +250,7 @@ class CompleteInstallationViewModel @Inject constructor(
 
     fun submit(signatureBase64: String?) {
         val state = _uiState.value
+        if (state.isSubmitting || state.done != null) return
 
         if (!state.itemsLoaded) {
             _uiState.value = state.copy(error = "Falta cargar los productos de la cotización. Reintenta antes de completar.")
@@ -263,18 +278,7 @@ class CompleteInstallationViewModel @Inject constructor(
 
         viewModelScope.launch {
             val charge = state.charge
-            val checklistNotes = if (state.isVisitOnly) {
-                null
-            } else {
-                buildString {
-                    appendLine("Verificación de instalación LED:")
-                    InstallationChecklistItem.values().forEach { item -> appendLine("• ${item.title}: revisado") }
-                }.trim()
-            }
-            val technicianNotes = listOfNotNull(
-                state.technicianNotes.trim().takeIf { it.isNotBlank() },
-                checklistNotes
-            ).joinToString("\n\n").ifBlank { null }
+            val technicianNotes = jobNotes(state.technicianNotes, if (state.isVisitOnly) emptySet() else state.installationChecks)
 
             // Todo el cobro viaja en una sola llamada: renglones con el precio acordado, total final,
             // revisión y datos del vehículo. Antes se mandaba en pasos sueltos que podían quedar a medias.
@@ -305,13 +309,14 @@ class CompleteInstallationViewModel @Inject constructor(
                 return@launch
             }
 
+            // Desde aquí el cobro ya quedó guardado: si la firma falla se avisa, pero no se vuelve a cobrar.
             val warrantyId = updatedAppointment.warrantyId
+            var isSigned = false
+            var warning: String? = null
             if (warrantyId != null && !signatureBase64.isNullOrBlank()) {
                 warrantiesRepository.sign(warrantyId, signatureBase64)
-                    .onFailure {
-                        _uiState.value = _uiState.value.copy(isSubmitting = false, error = "La cita se marcó como instalada, pero la firma falló: ${it.toUserMessage()}")
-                        return@launch
-                    }
+                    .onSuccess { isSigned = true }
+                    .onFailure { warning = "La firma no se guardó: ${it.toUserMessage()} Pídele que firme desde la garantía." }
             }
 
             // Las fotos y videos se suben en segundo plano: no hace falta esperar a que terminen.
@@ -321,8 +326,26 @@ class CompleteInstallationViewModel @Inject constructor(
                 mediaHandedOff = true
             }
 
-            // Sin garantía (revisión sola o cita sin productos) se regresa a la lista de citas.
-            _uiState.value = _uiState.value.copy(isSubmitting = false, completedWarrantyId = warrantyId ?: -1)
+            val customerName = updatedAppointment.customerName
+            val portalUrl = updatedAppointment.warrantyPublicToken?.let { WARRANTY_PORTAL_BASE_URL + it }
+            val done = ChargeDone(
+                customerName = customerName,
+                customerPhone = updatedAppointment.customerPhone,
+                total = charge.total,
+                warrantyId = warrantyId,
+                isSigned = isSigned,
+                shareMessage = portalUrl?.let { "Hola $customerName! Aquí está tu garantía digital oficial de Rodvar LED: $it" },
+                warning = warning,
+                hasMedia = mediaHandedOff
+            )
+            _uiState.value = _uiState.value.copy(isSubmitting = false, done = done)
+
+            // El folio es solo informativo: se completa cuando responde el servidor.
+            if (warrantyId != null) {
+                warrantiesRepository.getWarranty(warrantyId).onSuccess { warranty ->
+                    _uiState.value = _uiState.value.copy(done = done.copy(warrantyFolio = warranty.folio))
+                }
+            }
         }
     }
 }

@@ -13,15 +13,16 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -31,13 +32,12 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,6 +58,13 @@ import com.rodvarled.admin.core.media.MediaFiles
 import com.rodvarled.admin.core.media.MediaKind
 import com.rodvarled.admin.core.media.MediaStage
 import com.rodvarled.admin.core.util.createTempCameraFile
+import com.rodvarled.admin.ui.components.ActionTile
+import com.rodvarled.admin.ui.components.NoticeCard
+import com.rodvarled.admin.ui.components.Tone
+import com.rodvarled.admin.ui.theme.RodvarNight
+import com.rodvarled.admin.ui.theme.RodvarPrimary
+import com.rodvarled.admin.ui.theme.RodvarTextPrimary
+import com.rodvarled.admin.ui.theme.RodvarTextSecondary
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
@@ -161,9 +168,11 @@ fun MediaPickerSection(
         }
     }
 
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            ActionTile(
+                icon = Icons.Filled.PhotoCamera,
+                label = "Foto",
                 onClick = {
                     withCamera {
                         val file = createTempCameraFile(context)
@@ -173,12 +182,13 @@ fun MediaPickerSection(
                     }
                 },
                 enabled = !importing,
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(Icons.Filled.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text("Foto", modifier = Modifier.padding(start = 6.dp))
-            }
-            OutlinedButton(
+                container = RodvarPrimary,
+                content = Color.White,
+                modifier = Modifier.weight(1f).heightIn(min = 96.dp)
+            )
+            ActionTile(
+                icon = Icons.Filled.Videocam,
+                label = "Video",
                 onClick = {
                     withCamera {
                         val file = File(File(context.cacheDir, "camera").apply { mkdirs() }, "video_${System.currentTimeMillis()}.mp4")
@@ -188,61 +198,59 @@ fun MediaPickerSection(
                     }
                 },
                 enabled = !importing,
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(Icons.Filled.Videocam, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text("Video", modifier = Modifier.padding(start = 6.dp))
-            }
-            OutlinedButton(
+                modifier = Modifier.weight(1f).heightIn(min = 96.dp)
+            )
+            ActionTile(
+                icon = Icons.Filled.PhotoLibrary,
+                label = "Galería",
                 onClick = { galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
                 enabled = !importing,
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text("Galería", modifier = Modifier.padding(start = 6.dp))
-            }
+                modifier = Modifier.weight(1f).heightIn(min = 96.dp)
+            )
         }
 
         if (importing) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                Text("Preparando archivos…", style = MaterialTheme.typography.bodySmall)
+                Text("Preparando archivos…", style = MaterialTheme.typography.bodyMedium)
             }
         }
 
-        error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        error?.let { NoticeCard(it, tone = Tone.Red) }
 
-        if (items.isEmpty()) {
-            Text(
-                "Agrega todas las fotos y videos que quieras. Se suben solos en segundo plano y los puedes ver después en la cita o en la garantía.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-            ) {
-                items.forEach { media ->
-                    LocalMediaTile(media = media, onRemove = { onRemove(media) }, onStageClick = { onStageChange(media, media.stage.next()) })
+        items.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                pair.forEach { media ->
+                    key(media.id) {
+                        LocalMediaTile(
+                            media = media,
+                            onRemove = { onRemove(media) },
+                            onStageClick = { onStageChange(media, media.stage.next()) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
+        }
+
+        if (items.isNotEmpty()) {
             Text(
-                "Toca la etiqueta de cada archivo para cambiarla (Antes, Durante, Después, Otra). Las fotos Antes y Después alimentan la galería pública.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                "Toca la etiqueta para cambiarla: Antes, Durante, Después u Otra. Se suben solas.",
+                style = MaterialTheme.typography.bodySmall,
+                color = RodvarTextSecondary
             )
         }
     }
 }
 
 @Composable
-private fun LocalMediaTile(media: LocalMedia, onRemove: () -> Unit, onStageClick: () -> Unit) {
+private fun LocalMediaTile(media: LocalMedia, onRemove: () -> Unit, onStageClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
-        modifier = Modifier
-            .size(112.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+        modifier = modifier
+            .height(128.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(RodvarNight)
     ) {
         if (media.kind == MediaKind.PHOTO) {
             AsyncImage(
@@ -252,36 +260,40 @@ private fun LocalMediaTile(media: LocalMedia, onRemove: () -> Unit, onStageClick
                 modifier = Modifier.matchParentSize()
             )
         } else {
-            Box(modifier = Modifier.matchParentSize().background(Color(0xFF1E293B)), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Filled.PlayCircle, contentDescription = "Video", tint = Color.White, modifier = Modifier.size(38.dp))
-                    Text(
-                        listOfNotNull(
-                            media.durationSeconds?.let { formatDuration(it) },
-                            formatSize(media.sizeBytes)
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White
-                    )
-                }
+            // Arriba a la izquierda, para no quedar tapado por la etiqueta de abajo.
+            Column(modifier = Modifier.align(Alignment.TopStart).padding(12.dp)) {
+                Icon(Icons.Filled.PlayCircle, contentDescription = "Video", tint = Color.White, modifier = Modifier.size(36.dp))
+                Text(
+                    listOfNotNull(media.durationSeconds?.let { formatDuration(it) }, formatSize(media.sizeBytes)).joinToString(" · "),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White
+                )
             }
         }
 
-        IconButton(onClick = onRemove, modifier = Modifier.align(Alignment.TopEnd).size(30.dp)) {
-            Icon(Icons.Filled.Close, contentDescription = "Quitar", tint = Color.White, modifier = Modifier.background(Color(0x99000000), RoundedCornerShape(50)).padding(3.dp).size(16.dp))
+        Surface(
+            onClick = onRemove,
+            shape = RoundedCornerShape(14.dp),
+            color = Color(0xB3000000),
+            contentColor = Color.White,
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Close, contentDescription = "Quitar archivo", modifier = Modifier.size(20.dp))
+            }
         }
 
         Surface(
             onClick = onStageClick,
-            shape = RoundedCornerShape(topEnd = 10.dp),
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.align(Alignment.BottomStart)
+            shape = RoundedCornerShape(99.dp),
+            color = Color.White,
+            contentColor = RodvarTextPrimary,
+            modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
         ) {
             Text(
                 media.stage.label,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
             )
         }
     }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -551,7 +553,11 @@ fun BigField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    supportingText: String? = null
+    supportingText: String? = null,
+    /** Algo propio al inicio de la caja (por ejemplo la lada). Si viene, se usa en vez del icono. */
+    leading: @Composable (() -> Unit)? = null,
+    /** Texto fijo antes de lo que se escribe, como "$". */
+    prefix: String? = null
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -563,7 +569,8 @@ fun BigField(
             onValueChange = onValueChange,
             label = { Text(label) },
             placeholder = placeholder?.let { { Text(it) } },
-            leadingIcon = icon?.let { { Icon(it, contentDescription = null) } },
+            leadingIcon = leading ?: icon?.let { { Icon(it, contentDescription = null) } },
+            prefix = prefix?.let { { Text(it) } },
             trailingIcon = trailing,
             singleLine = singleLine,
             minLines = minLines,
@@ -618,6 +625,39 @@ fun NoticeCard(
             }
             Text(text, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), modifier = Modifier.weight(1f))
         }
+    }
+}
+
+/** Renglón con interruptor: se puede tocar en cualquier parte. */
+@Composable
+fun SwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    icon: ImageVector? = null,
+    tone: Tone = Tone.Blue
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(13.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(RodvarSurface)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .heightIn(min = 68.dp)
+            .padding(horizontal = 14.dp, vertical = 11.dp)
+    ) {
+        if (icon != null) IconTile(icon, tone = tone, size = 42.dp)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = RodvarTextPrimary)
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = RodvarTextSecondary)
+            }
+        }
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

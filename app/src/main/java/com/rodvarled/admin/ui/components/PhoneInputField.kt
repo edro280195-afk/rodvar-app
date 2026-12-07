@@ -52,7 +52,8 @@ fun PhoneInputField(
     label: String = "Teléfono",
     placeholder: String = "10 dígitos",
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    big: Boolean = false
 ) {
     // Desglosar el teléfono actual
     val parsed = remember(phone) { PhoneUtils.parsePhoneNumber(phone) }
@@ -63,7 +64,7 @@ fun PhoneInputField(
     var searchQuery by remember { mutableStateOf("") }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    OutlinedTextField(
+    BigField(
         value = localNumber,
         onValueChange = { newText ->
             // Aceptamos dígitos y caracteres comunes de teléfono
@@ -72,22 +73,23 @@ fun PhoneInputField(
             val full = PhoneUtils.formatFullPhone(selectedCode, filtered)
             onPhoneChange(full)
         },
-        label = { Text(label) },
-        placeholder = { Text(placeholder) },
-        leadingIcon = {
+        label = label,
+        placeholder = placeholder,
+        big = big,
+        leading = {
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .padding(start = 8.dp, end = 4.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .clickable(enabled = enabled) {
                         searchQuery = ""
                         showBottomSheet = true
                     }
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -110,20 +112,20 @@ fun PhoneInputField(
                 }
             }
         },
-        trailingIcon = {
-            if (localNumber.isNotEmpty() && enabled) {
+        trailing = if (localNumber.isNotEmpty() && enabled) {
+            {
                 IconButton(onClick = {
                     localNumber = ""
                     onPhoneChange("")
                 }) {
-                    Icon(Icons.Filled.Close, contentDescription = "Borrar número", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.Close, contentDescription = "Borrar número", modifier = Modifier.size(20.dp))
                 }
             }
+        } else {
+            null
         },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-        singleLine = true,
         enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
         modifier = modifier
     )
 

@@ -91,7 +91,7 @@ fun Modifier.pressScale(interactionSource: InteractionSource): Modifier {
     }
 }
 
-enum class BigButtonStyle { Primary, Money, Led, DarkOutline, Soft, White, Ghost, GhostDanger, Danger, DangerSolid }
+enum class BigButtonStyle { Primary, Money, Led, DarkOutline, Soft, White, Ghost, GhostDanger, GhostLight, Night, Dusk, Danger, DangerSolid }
 
 /** Botón grande con icono y palabra. Con `height` menor a 60 se usa como botón secundario. */
 @Composable
@@ -116,10 +116,13 @@ fun BigButton(
         BigButtonStyle.White -> RodvarSurface
         BigButtonStyle.DangerSolid -> RodvarRed
         BigButtonStyle.Danger -> RodvarRedContainer
-        BigButtonStyle.DarkOutline, BigButtonStyle.Ghost, BigButtonStyle.GhostDanger -> Color.Transparent
+        BigButtonStyle.Night -> RodvarNight
+        BigButtonStyle.Dusk -> Color(0xFF1C2A52)
+        BigButtonStyle.DarkOutline, BigButtonStyle.Ghost, BigButtonStyle.GhostDanger, BigButtonStyle.GhostLight -> Color.Transparent
     }
     val content = when (style) {
         BigButtonStyle.Led -> RodvarNight
+        BigButtonStyle.GhostLight -> RodvarLed
         BigButtonStyle.Soft, BigButtonStyle.Ghost -> RodvarPrimaryDark
         BigButtonStyle.White -> RodvarTextPrimary
         BigButtonStyle.Danger, BigButtonStyle.GhostDanger -> RodvarOnRedContainer
