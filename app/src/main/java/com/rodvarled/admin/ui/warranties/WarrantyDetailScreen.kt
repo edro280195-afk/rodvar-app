@@ -558,7 +558,7 @@ fun WarrantyClaimContent(
             )
             MoneyField(value = laborCost, onValueChange = { laborCost = it }, label = "Mano de obra que te costó")
             Text(
-                "El costo se anota en tus ganancias. Tus existencias no cambian.",
+                "Si cambias el foco, se descuenta de tus existencias. El costo se anota en tus ganancias.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = RodvarTextSecondary,
                 textAlign = TextAlign.Center,
