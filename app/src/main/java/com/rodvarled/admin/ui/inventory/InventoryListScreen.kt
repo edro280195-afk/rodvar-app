@@ -176,7 +176,8 @@ fun InventoryListContent(
                 uiState.error?.let { error ->
                     item(span = { GridItemSpan(maxLineSpan) }) { NoticeCard(error, tone = Tone.Red) }
                 }
-                if (!uiState.isLoading && uiState.filtered.isEmpty()) {
+                // Si no se pudo cargar nada, no se dice que no hay focos.
+                if (!uiState.isLoading && uiState.filtered.isEmpty() && (uiState.error == null || uiState.all.isNotEmpty())) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         val none = uiState.all.isEmpty()
                         EmptyState(

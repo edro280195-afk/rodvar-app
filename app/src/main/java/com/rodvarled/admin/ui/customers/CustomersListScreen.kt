@@ -85,7 +85,7 @@ fun CustomersListContent(
                 modifier = Modifier.fillMaxSize()
             ) {
                 uiState.error?.let { error -> item { NoticeCard(error, tone = Tone.Red) } }
-                if (!uiState.isLoading && uiState.customers.isEmpty()) {
+                if (!uiState.isLoading && uiState.error == null && uiState.customers.isEmpty()) {
                     item {
                         EmptyState(
                             title = if (uiState.query.isBlank()) "Todavía no hay clientes" else "No encontré a nadie",

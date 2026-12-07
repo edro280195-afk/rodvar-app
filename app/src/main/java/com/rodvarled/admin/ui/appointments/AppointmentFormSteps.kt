@@ -56,7 +56,6 @@ import com.rodvarled.admin.ui.components.BigField
 import com.rodvarled.admin.ui.components.BigOption
 import com.rodvarled.admin.ui.components.ChoicePill
 import com.rodvarled.admin.ui.components.CountStepper
-import com.rodvarled.admin.ui.components.DropdownSelector
 import com.rodvarled.admin.ui.components.ExpandRow
 import com.rodvarled.admin.ui.components.IconTile
 import com.rodvarled.admin.ui.components.InitialsTile
@@ -537,14 +536,12 @@ fun ExtraDetails(uiState: AppointmentFormUiState, actions: AppointmentFormAction
     BigField(value = uiState.source, onValueChange = actions.onSource, label = "Otro canal o referencia")
     BigField(value = uiState.technicianName, onValueChange = actions.onTechnician, label = "Técnico", icon = Icons.Outlined.Person)
     BigField(value = uiState.serviceBayName, onValueChange = actions.onBay, label = "Bahía o espacio", icon = Icons.Outlined.Build)
-    DropdownSelector(
-        label = "Duración estimada",
-        items = listOf(60, 90, 120, 150, 180, 240),
-        selected = uiState.durationMinutes,
-        labelOf = { "$it minutos" },
-        onSelect = actions.onDuration,
-        modifier = Modifier.fillMaxWidth()
-    )
+    SectionTitle("¿Cuánto te vas a tardar?")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(60 to "1 hora", 90 to "1½ horas", 120 to "2 horas", 150 to "2½ horas", 180 to "3 horas", 240 to "4 horas").forEach { (minutes, label) ->
+            ChoicePill(selected = uiState.durationMinutes == minutes, label = label, onClick = { actions.onDuration(minutes) })
+        }
+    }
     BigField(
         value = uiState.notes,
         onValueChange = actions.onNotes,

@@ -187,7 +187,10 @@ fun AppointmentsListContent(
 
                 if (!uiState.isLoading && uiState.filtered.isEmpty()) {
                     item(key = "empty") {
-                        if (showingDay) {
+                        if (uiState.error != null && (showingDay || uiState.allAppointments.isEmpty())) {
+                            // Si no se pudo actualizar, no se puede asegurar que el día esté libre.
+                            EmptyAgenda("No pude revisar tus citas", "Cuando haya señal, jala hacia abajo.")
+                        } else if (showingDay) {
                             EmptyAgenda("Día libre", "No hay citas este día.")
                         } else {
                             EmptyAgenda("No encontré citas", "Prueba con otro nombre o quita el filtro.")
