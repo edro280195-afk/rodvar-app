@@ -20,6 +20,7 @@ import com.rodvarled.admin.data.repository.CustomersRepository
 import com.rodvarled.admin.data.repository.GooglePlacesRepository
 import com.rodvarled.admin.data.repository.SettingsRepository
 import com.rodvarled.admin.data.repository.VehiclesRepository
+import com.rodvarled.admin.data.repository.QuotesRepository
 import com.rodvarled.admin.ui.components.VehicleSearcher
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -31,6 +32,7 @@ import java.time.LocalDate
 import javax.inject.Inject
 
 val APPOINTMENT_SOURCES = listOf("Web", "WhatsApp", "Facebook", "Llamada", "Recomendación", "Local")
+val APPOINTMENT_STATUSES = listOf("Pendiente", "Confirmada", "Instalada", "Cancelada")
 
 /** Horas más comunes para agendar con un toque. */
 val QUICK_APPOINTMENT_HOURS = listOf(9, 10, 11, 12, 13, 15, 16, 17, 18)
@@ -57,6 +59,10 @@ data class AppointmentFormUiState(
     val customerPhone: String = "",
     val customerSuggestions: List<CustomerLookup> = emptyList(),
     val source: String = "Local",
+    val status: String = "Pendiente",
+    val originalStatus: String = "Pendiente",
+    val completeInstallationAppointmentId: Int? = null,
+    val quoteId: Int? = null,
     /** "Instalacion" o "Revision" (visita a domicilio sin instalar productos, con costo). */
     val serviceType: String = SERVICE_TYPE_INSTALLATION,
     /** Tarifa general vigente de la revisión y la que se acordó para esta cita. */
@@ -64,6 +70,10 @@ data class AppointmentFormUiState(
     val visitFee: Double = DEFAULT_HOME_VISIT_FEE,
     val requestedDate: String = "",
     val requestedTime: String = "",
+    val durationMinutes: Int = 120,
+    val technicianName: String = "",
+    val serviceBayName: String = "",
+    val cancellationReason: String = "",
     val notes: String = "",
     val serviceAddress: String = "",
     val serviceLatitude: Double? = null,
@@ -87,7 +97,8 @@ class AppointmentFormViewModel @Inject constructor(
     vehiclesRepository: VehiclesRepository,
     private val catalogRepository: CatalogRepository,
     private val googlePlacesRepository: GooglePlacesRepository,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val quotesRepository: QuotesRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AppointmentFormUiState())
@@ -123,20 +134,36 @@ class AppointmentFormViewModel @Inject constructor(
         viewModelScope.launch {
             appointmentsRepository.getAppointment(id)
                 .onSuccess { appt ->
+                    val quoteItems = appt.quoteId?.let { quoteId ->
+                        quotesRepository.getItems(quoteId).getOrNull().orEmpty()
+                    }.orEmpty()
+                    val selectedProducts = quoteItems.mapNotNull { item ->
+                        catalogRepository.getProduct(item.productId).getOrNull()?.let { product ->
+                            SelectedProduct(product, item.quantity, item.productBulbTypeId)
+                        }
+                    }
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         customerName = appt.customerName,
                         customerPhone = appt.customerPhone,
                         source = appt.source,
+                        status = appt.status,
+                        originalStatus = appt.status,
                         serviceType = appt.serviceType,
                         visitFee = appt.visitFeeAmount ?: _uiState.value.homeVisitFee,
                         requestedDate = appt.requestedDate ?: "",
                         requestedTime = appt.requestedTime ?: "",
+                        durationMinutes = appt.durationMinutes ?: 120,
+                        technicianName = appt.technicianName ?: "",
+                        serviceBayName = appt.serviceBayName ?: "",
+                        cancellationReason = appt.cancellationReason ?: "",
                         notes = appt.notes ?: "",
                         serviceAddress = appt.serviceAddress ?: "",
                         serviceLatitude = appt.serviceLatitude,
                         serviceLongitude = appt.serviceLongitude,
-                        googlePlaceId = appt.googlePlaceId
+                        googlePlaceId = appt.googlePlaceId,
+                        selectedProducts = selectedProducts,
+                        error = if (selectedProducts.size != quoteItems.size) "No se pudieron cargar todos los productos de la cita." else null
                     )
                     // Editar una cita conserva su vehículo: se muestra el que ya tenía.
                     appt.vehicleTrimId?.let { vehicleSearcher.selectKnown(it, appt.vehicleInfo) }
@@ -145,10 +172,44 @@ class AppointmentFormViewModel @Inject constructor(
         }
     }
 
+    fun loadFromQuote(id: Int) {
+        if (_uiState.value.quoteId == id || _uiState.value.isLoading) return
+        _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+        viewModelScope.launch {
+            val quote = quotesRepository.getQuote(id).getOrElse {
+                _uiState.value = _uiState.value.copy(isLoading = false, error = it.toUserMessage())
+                return@launch
+            }
+            val items = quotesRepository.getItems(id).getOrElse {
+                _uiState.value = _uiState.value.copy(isLoading = false, error = it.toUserMessage())
+                return@launch
+            }
+            val selectedProducts = items.mapNotNull { item ->
+                catalogRepository.getProduct(item.productId).getOrNull()?.let { product ->
+                    SelectedProduct(product, item.quantity, item.productBulbTypeId)
+                }
+            }
+
+            _uiState.value = _uiState.value.copy(
+                isLoading = false,
+                quoteId = id,
+                customerName = quote.customerName,
+                customerPhone = quote.customerPhone,
+                requestedDate = LocalDate.now().plusDays(1).toString(),
+                notes = "Agendado desde cotización ${quote.folio}",
+                selectedProducts = selectedProducts,
+                error = if (selectedProducts.size != items.size) "No se pudieron cargar todos los productos de la cotización." else null
+            )
+            quote.vehicleTrimId?.let { trimId ->
+                if (!quote.vehicleInfo.isNullOrBlank()) vehicleSearcher.selectKnown(trimId, quote.vehicleInfo)
+            }
+        }
+    }
+
     private fun loadProducts() {
         viewModelScope.launch {
             catalogRepository.observeProducts().collect { products ->
-                _uiState.value = _uiState.value.copy(availableProducts = products.filter { it.stock > 0 || it.variants.any { v -> v.stock > 0 } })
+                _uiState.value = _uiState.value.copy(availableProducts = products)
             }
         }
         viewModelScope.launch { catalogRepository.refresh() }
@@ -203,7 +264,9 @@ class AppointmentFormViewModel @Inject constructor(
 
     // ----- Datos de la cita -----
 
-    fun onSourceChange(value: String) { _uiState.value = _uiState.value.copy(source = value) }
+    fun onSourceChange(value: String) { _uiState.value = _uiState.value.copy(source = value.take(50)) }
+    fun onStatusChange(value: String) { _uiState.value = _uiState.value.copy(status = value) }
+    fun consumeCompletionRequest() { _uiState.value = _uiState.value.copy(completeInstallationAppointmentId = null) }
 
     fun onServiceTypeChange(value: String) {
         val state = _uiState.value
@@ -219,6 +282,10 @@ class AppointmentFormViewModel @Inject constructor(
     fun onVisitFeeChange(value: Double) { _uiState.value = _uiState.value.copy(visitFee = value) }
     fun onDateChange(value: String) { _uiState.value = _uiState.value.copy(requestedDate = value) }
     fun onTimeChange(value: String) { _uiState.value = _uiState.value.copy(requestedTime = value) }
+    fun onDurationChange(value: Int) { _uiState.value = _uiState.value.copy(durationMinutes = value) }
+    fun onTechnicianChange(value: String) { _uiState.value = _uiState.value.copy(technicianName = value.take(120)) }
+    fun onServiceBayChange(value: String) { _uiState.value = _uiState.value.copy(serviceBayName = value.take(120)) }
+    fun onCancellationReasonChange(value: String) { _uiState.value = _uiState.value.copy(cancellationReason = value.take(300)) }
     fun onNotesChange(value: String) { _uiState.value = _uiState.value.copy(notes = value) }
 
     /** Hoy (0), mañana (1), pasado mañana (2)… */
@@ -327,6 +394,14 @@ class AppointmentFormViewModel @Inject constructor(
             _uiState.value = state.copy(error = "El nombre y el teléfono del cliente son obligatorios.")
             return
         }
+        if (state.source.isBlank()) {
+            _uiState.value = state.copy(error = "Indica el origen de la cita.")
+            return
+        }
+        if (state.quoteId != null && state.requestedTime.isBlank()) {
+            _uiState.value = state.copy(error = "Indica la hora para agendar la instalación.")
+            return
+        }
 
         _uiState.value = state.copy(isSaving = true, error = null)
         viewModelScope.launch {
@@ -335,6 +410,9 @@ class AppointmentFormViewModel @Inject constructor(
                 .map { CreateQuoteItemRequest(it.product.id, it.quantity, it.bulbTypeId) }
                 .takeIf { it.isNotEmpty() && !state.isRevision }
             val visitFeeAmount = if (state.isRevision) state.visitFee else null
+            val needsInstallationCompletion = editingId != null &&
+                state.status == "Instalada" && state.originalStatus != "Instalada"
+            val statusToSave = if (needsInstallationCompletion) state.originalStatus else state.status
 
             val result = if (editingId != null) {
                 appointmentsRepository.updateAppointment(
@@ -345,6 +423,9 @@ class AppointmentFormViewModel @Inject constructor(
                         source = state.source,
                         requestedDate = state.requestedDate.ifBlank { null },
                         requestedTime = state.requestedTime.ifBlank { null },
+                        durationMinutes = state.durationMinutes,
+                        technicianName = state.technicianName.ifBlank { null },
+                        serviceBayName = state.serviceBayName.ifBlank { null },
                         notes = state.notes.ifBlank { null },
                         serviceAddress = state.serviceAddress.ifBlank { null },
                         serviceLatitude = state.serviceLatitude,
@@ -353,7 +434,9 @@ class AppointmentFormViewModel @Inject constructor(
                         vehicleTrimId = trimId,
                         serviceType = state.serviceType,
                         visitFeeAmount = visitFeeAmount,
-                        status = "Pendiente"
+                        cancellationReason = state.cancellationReason.ifBlank { null },
+                        items = items.orEmpty(),
+                        status = statusToSave
                     )
                 )
             } else {
@@ -364,6 +447,9 @@ class AppointmentFormViewModel @Inject constructor(
                         source = state.source,
                         requestedDate = state.requestedDate.ifBlank { null },
                         requestedTime = state.requestedTime.ifBlank { null },
+                        durationMinutes = state.durationMinutes,
+                        technicianName = state.technicianName.ifBlank { null },
+                        serviceBayName = state.serviceBayName.ifBlank { null },
                         notes = state.notes.ifBlank { null },
                         serviceAddress = state.serviceAddress.ifBlank { null },
                         serviceLatitude = state.serviceLatitude,
@@ -372,13 +458,23 @@ class AppointmentFormViewModel @Inject constructor(
                         vehicleTrimId = trimId,
                         serviceType = state.serviceType,
                         visitFeeAmount = visitFeeAmount,
-                        items = items
+                        items = items,
+                        quoteId = state.quoteId
                     )
                 )
             }
 
             result
-                .onSuccess { _uiState.value = _uiState.value.copy(isSaving = false, saved = true) }
+                .onSuccess {
+                    _uiState.value = if (needsInstallationCompletion) {
+                        _uiState.value.copy(
+                            isSaving = false,
+                            completeInstallationAppointmentId = editingId
+                        )
+                    } else {
+                        _uiState.value.copy(isSaving = false, saved = true)
+                    }
+                }
                 .onFailure { _uiState.value = _uiState.value.copy(isSaving = false, error = it.toUserMessage()) }
         }
     }

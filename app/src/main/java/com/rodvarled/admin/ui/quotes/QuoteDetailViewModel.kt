@@ -3,18 +3,15 @@ package com.rodvarled.admin.ui.quotes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rodvarled.admin.core.util.PhoneUtils
 import com.rodvarled.admin.core.util.toUserMessage
-import com.rodvarled.admin.data.remote.dto.CreateAppointmentRequest
-import com.rodvarled.admin.data.remote.dto.CreateQuoteItemRequest
 import com.rodvarled.admin.data.remote.dto.QuoteItemDetail
 import com.rodvarled.admin.data.remote.dto.QuoteSummary
-import com.rodvarled.admin.data.repository.AppointmentsRepository
 import com.rodvarled.admin.data.repository.QuotesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 import javax.inject.Inject
 
 data class QuoteDetailUiState(
@@ -24,13 +21,12 @@ data class QuoteDetailUiState(
     val error: String? = null,
     val actionInProgress: Boolean = false,
     val snackbarMessage: String? = null,
-    val convertedAppointmentId: Int? = null
+    val whatsAppUrlToOpen: String? = null
 )
 
 @HiltViewModel
 class QuoteDetailViewModel @Inject constructor(
     private val repository: QuotesRepository,
-    private val appointmentsRepository: AppointmentsRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -60,25 +56,32 @@ class QuoteDetailViewModel @Inject constructor(
         }
     }
 
-    fun convertToAppointment() {
+    fun shareForApproval() {
         val quote = _uiState.value.quote ?: return
+        if (_uiState.value.actionInProgress) return
+
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(actionInProgress = true)
-            appointmentsRepository.createAppointment(
-                CreateAppointmentRequest(
-                    customerName = quote.customerName,
-                    customerPhone = quote.customerPhone,
-                    source = "Local",
-                    requestedDate = LocalDate.now().toString(),
-                    requestedTime = null,
-                    notes = "Generada desde cotización ${quote.folio}",
-                    vehicleTrimId = quote.vehicleTrimId,
-                    items = _uiState.value.items.map { CreateQuoteItemRequest(it.productId, it.quantity) }
-                )
-            )
-                .onSuccess { _uiState.value = _uiState.value.copy(actionInProgress = false, convertedAppointmentId = it.id) }
-                .onFailure { _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = it.toUserMessage()) }
+            repository.share(quoteId)
+                .onSuccess { shared ->
+                    val firstName = shared.customerName.trim().substringBefore(' ')
+                        .lowercase().replaceFirstChar { it.titlecase() }.ifBlank { "cliente" }
+                    val message = "Hola, $firstName. Revisa y aprueba la cotización ${shared.folio} por $${"%.2f".format(shared.total)} aquí:\n${shared.portalUrl}"
+                    _uiState.value = _uiState.value.copy(
+                        actionInProgress = false,
+                        quote = quote.copy(status = if (quote.status in setOf("Draft", "Borrador de Cita", "Rechazada")) "Pendiente" else quote.status),
+                        whatsAppUrlToOpen = PhoneUtils.buildWhatsAppUrl(quote.customerPhone, message),
+                        snackbarMessage = "Enlace listo para compartir por WhatsApp."
+                    )
+                }
+                .onFailure {
+                    _uiState.value = _uiState.value.copy(actionInProgress = false, snackbarMessage = it.toUserMessage())
+                }
         }
+    }
+
+    fun consumeWhatsAppUrl() {
+        _uiState.value = _uiState.value.copy(whatsAppUrlToOpen = null)
     }
 
     fun consumeSnackbar() { _uiState.value = _uiState.value.copy(snackbarMessage = null) }

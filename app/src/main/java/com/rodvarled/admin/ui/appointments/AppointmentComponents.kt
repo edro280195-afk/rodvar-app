@@ -157,6 +157,19 @@ fun AppointmentCard(
                     color = RodvarTextSecondary
                 )
 
+                val assignedResources = buildList {
+                    appointment.technicianName?.takeIf { it.isNotBlank() }?.let { add("Téc. $it") }
+                    appointment.serviceBayName?.takeIf { it.isNotBlank() }?.let { add("Bahía $it") }
+                }.joinToString(" · ")
+                if (assignedResources.isNotBlank()) {
+                    Text(
+                        assignedResources,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1
+                    )
+                }
+
                 if (appointment.vehicleInfo != "No especificado") {
                     Surface(
                         shape = MaterialTheme.shapes.extraSmall,

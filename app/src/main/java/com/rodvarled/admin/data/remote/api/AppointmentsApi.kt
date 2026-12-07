@@ -34,6 +34,9 @@ interface AppointmentsApi {
     @POST("api/Appointments/{id}/send-itinerary")
     suspend fun sendItinerary(@Path("id") id: Int): SendItineraryResponse
 
+    @POST("api/Appointments/{id}/reserve-stock")
+    suspend fun reserveStock(@Path("id") id: Int): AppointmentSummary
+
     @DELETE("api/Appointments/{id}")
     suspend fun deleteAppointment(@Path("id") id: Int): MessageResponse
 }

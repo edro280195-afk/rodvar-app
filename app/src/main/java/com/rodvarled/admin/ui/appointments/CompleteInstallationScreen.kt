@@ -64,7 +64,7 @@ import com.rodvarled.admin.ui.theme.RodvarPrimaryContainer
 import com.rodvarled.admin.ui.theme.RodvarSurface
 import com.rodvarled.admin.ui.theme.RodvarTextSecondary
 
-private val INSTALLATION_STEPS = listOf("Cobro", "Fotos y videos", "Firma y Garantía")
+private val INSTALLATION_STEPS = listOf("Cobro", "Pruebas LED", "Fotos y videos", "Firma y Garantía")
 
 // Una revisión sin productos no lleva garantía: no hay nada que firmar.
 private val VISIT_ONLY_STEPS = listOf("Cobro", "Fotos y videos")
@@ -160,8 +160,15 @@ fun CompleteInstallationScreen(
                 ) {
                     when (currentStep) {
                         0 -> ChargeStep(uiState, viewModel, navController, onAddProduct = { showProductSheet = true })
-                        1 -> PhotosStep(uiState, viewModel)
-                        else -> SignatureStep(uiState, signatureState, viewModel)
+                        else -> if (uiState.isVisitOnly) {
+                            PhotosStep(uiState, viewModel)
+                        } else {
+                            when (currentStep) {
+                                1 -> InstallationChecklistStep(uiState, viewModel)
+                                2 -> PhotosStep(uiState, viewModel)
+                                else -> SignatureStep(uiState, signatureState, viewModel)
+                            }
+                        }
                     }
                     Spacer(Modifier.height(40.dp))
                 }
@@ -206,6 +213,43 @@ fun CompleteInstallationScreen(
             onPick = viewModel::addProduct,
             onDismiss = { showProductSheet = false }
         )
+    }
+}
+
+@Composable
+private fun InstallationChecklistStep(
+    uiState: CompleteInstallationUiState,
+    viewModel: CompleteInstallationViewModel
+) {
+    Card(
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = RodvarSurface),
+        modifier = Modifier.fillMaxWidth().border(1.dp, RodvarOutline, MaterialTheme.shapes.extraLarge)
+    ) {
+        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Verificación de instalación LED", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+            Text(
+                "Revisa los puntos que aplican al vehículo. Al cerrar, el resultado quedará en las notas del trabajo.",
+                style = MaterialTheme.typography.bodySmall,
+                color = RodvarTextSecondary
+            )
+
+            InstallationChecklistItem.values().forEach { item ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                ) {
+                    Checkbox(
+                        checked = item in uiState.installationChecks,
+                        onCheckedChange = { viewModel.onInstallationCheckChange(item, it) }
+                    )
+                    Column(modifier = Modifier.weight(1f).padding(start = 8.dp)) {
+                        Text(item.title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
+                        Text(item.detail, style = MaterialTheme.typography.bodySmall, color = RodvarTextSecondary)
+                    }
+                }
+            }
+        }
     }
 }
 

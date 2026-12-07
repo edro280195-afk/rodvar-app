@@ -9,9 +9,10 @@ sealed class Screen(val route: String) {
     object AppointmentDetail : Screen("appointments/{id}") {
         fun of(id: Int) = "appointments/$id"
     }
-    object AppointmentForm : Screen("appointments/form?id={id}") {
+    object AppointmentForm : Screen("appointments/form?id={id}&quoteId={quoteId}") {
         fun create() = "appointments/form"
         fun edit(id: Int) = "appointments/form?id=$id"
+        fun fromQuote(id: Int) = "appointments/form?quoteId=$id"
     }
     object CompleteInstallation : Screen("appointments/{id}/complete") {
         fun of(id: Int) = "appointments/$id/complete"

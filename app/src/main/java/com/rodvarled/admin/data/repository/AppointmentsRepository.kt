@@ -94,6 +94,8 @@ class AppointmentsRepository @Inject constructor(
 
     suspend fun sendItinerary(id: Int) = safeApiCall { api.sendItinerary(id) }
 
+    suspend fun reserveStock(id: Int) = safeApiCall { api.reserveStock(id) }
+
     suspend fun deleteAppointment(id: Int) = safeApiCall {
         api.deleteAppointment(id)
         refresh()

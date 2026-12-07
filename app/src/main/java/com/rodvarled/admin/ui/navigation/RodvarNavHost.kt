@@ -64,10 +64,14 @@ fun RodvarNavHost(navController: NavHostController, modifier: Modifier = Modifie
         }
         composable(
             Screen.AppointmentForm.route,
-            arguments = listOf(navArgument("id") { type = NavType.IntType; defaultValue = -1 })
+            arguments = listOf(
+                navArgument("id") { type = NavType.IntType; defaultValue = -1 },
+                navArgument("quoteId") { type = NavType.IntType; defaultValue = -1 }
+            )
         ) { backStackEntry ->
             val id = backStackEntry.arguments?.getInt("id")?.takeIf { it > 0 }
-            AppointmentFormScreen(appointmentId = id, navController = navController)
+            val quoteId = backStackEntry.arguments?.getInt("quoteId")?.takeIf { it > 0 }
+            AppointmentFormScreen(appointmentId = id, quoteId = quoteId, navController = navController)
         }
         composable(
             Screen.CompleteInstallation.route,

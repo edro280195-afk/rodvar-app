@@ -31,6 +31,15 @@ import javax.inject.Inject
 
 val PAYMENT_METHODS = listOf("Efectivo", "Tarjeta", "Transferencia")
 
+enum class InstallationChecklistItem(val title: String, val detail: String) {
+    VEHICLE_FITMENT("Compatibilidad del foco con el vehículo", "Confirma socket, tipo de faro y variante."),
+    CONNECTION("Conexión, polaridad y sujeción", "Revisa conectores y adaptadores firmes."),
+    LIGHT_FUNCTIONS("Funciones de iluminación aplicables", "Prueba baja, alta, DRL o nieblas según el trabajo."),
+    FLICKER_AND_WARNINGS("Parpadeos y alertas del tablero", "Comprueba estabilidad y avisos después del encendido."),
+    BEAM_PATTERN("Patrón y altura del haz", "Verifica visibilidad y que no deslumbre."),
+    HOUSING_SEAL("Tapas, sellos y cableado", "Confirma que el faro quedó cerrado y sin cables atrapados.")
+}
+
 data class CompleteInstallationUiState(
     val isLoading: Boolean = true,
     val appointment: AppointmentSummary? = null,
@@ -45,6 +54,7 @@ data class CompleteInstallationUiState(
     val vehicleColor: String = "",
     val paymentMethod: String = "Efectivo",
     val technicianNotes: String = "",
+    val installationChecks: Set<InstallationChecklistItem> = emptySet(),
     val acceptedTerms: Boolean = false,
     /** Fotos y videos del trabajo: se guardan en el teléfono y se suben solos al terminar. */
     val media: List<LocalMedia> = emptyList(),
@@ -57,6 +67,8 @@ data class CompleteInstallationUiState(
 
     /** Revisión sin productos: solo se cobra la visita, no hay garantía ni firma. */
     val isVisitOnly: Boolean get() = isRevision && charge.lines.isEmpty()
+    val installationChecklistComplete: Boolean
+        get() = InstallationChecklistItem.values().all(installationChecks::contains)
 }
 
 @HiltViewModel
@@ -137,6 +149,11 @@ class CompleteInstallationViewModel @Inject constructor(
     fun onColorChange(value: String) { _uiState.value = _uiState.value.copy(vehicleColor = value) }
     fun onPaymentMethodChange(value: String) { _uiState.value = _uiState.value.copy(paymentMethod = value) }
     fun onNotesChange(value: String) { _uiState.value = _uiState.value.copy(technicianNotes = value) }
+    fun onInstallationCheckChange(item: InstallationChecklistItem, checked: Boolean) {
+        val state = _uiState.value
+        val checks = if (checked) state.installationChecks + item else state.installationChecks - item
+        _uiState.value = state.copy(installationChecks = checks, error = null)
+    }
     fun onAcceptedTermsChange(value: Boolean) { _uiState.value = _uiState.value.copy(acceptedTerms = value) }
 
     // ----- Fotos y videos -----
@@ -229,6 +246,10 @@ class CompleteInstallationViewModel @Inject constructor(
             return
         }
         if (!state.isVisitOnly) {
+            if (!state.installationChecklistComplete) {
+                _uiState.value = state.copy(error = "Completa la revisión de instalación LED antes de cerrar el trabajo.")
+                return
+            }
             if (signatureBase64.isNullOrBlank()) {
                 _uiState.value = state.copy(error = "La firma del cliente es obligatoria para completar la instalación.")
                 return
@@ -242,6 +263,18 @@ class CompleteInstallationViewModel @Inject constructor(
 
         viewModelScope.launch {
             val charge = state.charge
+            val checklistNotes = if (state.isVisitOnly) {
+                null
+            } else {
+                buildString {
+                    appendLine("Verificación de instalación LED:")
+                    InstallationChecklistItem.values().forEach { item -> appendLine("• ${item.title}: revisado") }
+                }.trim()
+            }
+            val technicianNotes = listOfNotNull(
+                state.technicianNotes.trim().takeIf { it.isNotBlank() },
+                checklistNotes
+            ).joinToString("\n\n").ifBlank { null }
 
             // Todo el cobro viaja en una sola llamada: renglones con el precio acordado, total final,
             // revisión y datos del vehículo. Antes se mandaba en pasos sueltos que podían quedar a medias.
@@ -264,7 +297,7 @@ class CompleteInstallationViewModel @Inject constructor(
                 paymentMethod = state.paymentMethod,
                 vehiclePlate = state.vehiclePlate.ifBlank { null },
                 vehicleColor = state.vehicleColor.ifBlank { null },
-                technicianNotes = state.technicianNotes.ifBlank { null }
+                technicianNotes = technicianNotes
             )
             val updatedAppointment = statusResult.getOrNull()
             if (updatedAppointment == null) {

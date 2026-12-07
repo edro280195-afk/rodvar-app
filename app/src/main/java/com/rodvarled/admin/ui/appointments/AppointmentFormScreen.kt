@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
+import com.rodvarled.admin.ui.navigation.Screen
 import com.rodvarled.admin.ui.components.DropdownSelector
 import com.rodvarled.admin.ui.components.IconBadge
 import com.rodvarled.admin.ui.components.PhoneInputField
@@ -75,6 +76,7 @@ import com.rodvarled.admin.ui.components.formatMoney
 @Composable
 fun AppointmentFormScreen(
     appointmentId: Int?,
+    quoteId: Int? = null,
     navController: NavHostController,
     viewModel: AppointmentFormViewModel = hiltViewModel()
 ) {
@@ -87,14 +89,24 @@ fun AppointmentFormScreen(
     LaunchedEffect(appointmentId) {
         appointmentId?.let { viewModel.loadForEdit(it) }
     }
+    LaunchedEffect(quoteId) {
+        if (appointmentId == null) quoteId?.let(viewModel::loadFromQuote)
+    }
     LaunchedEffect(uiState.saved) {
         if (uiState.saved) navController.popBackStack()
+    }
+    LaunchedEffect(uiState.completeInstallationAppointmentId) {
+        val appointmentIdToComplete = uiState.completeInstallationAppointmentId ?: return@LaunchedEffect
+        viewModel.consumeCompletionRequest()
+        navController.navigate(Screen.CompleteInstallation.of(appointmentIdToComplete)) {
+            popUpTo(Screen.AppointmentDetail.of(appointmentIdToComplete)) { inclusive = false }
+        }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (uiState.isEditMode) "Editar cita" else "Nueva cita") },
+                title = { Text(if (uiState.isEditMode) "Editar cita" else if (uiState.quoteId != null) "Agendar cotización" else "Nueva cita") },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás")
@@ -112,7 +124,11 @@ fun AppointmentFormScreen(
                         if (uiState.isSaving) {
                             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                         } else {
-                            Text(if (uiState.isEditMode) "Guardar cambios" else "Crear cita")
+                            Text(when {
+                                uiState.isEditMode -> "Guardar cambios"
+                                uiState.quoteId != null -> "Agendar instalación"
+                                else -> "Crear cita"
+                            })
                         }
                     }
                 }
@@ -200,6 +216,50 @@ fun AppointmentFormScreen(
                     )
                 }
             }
+            OutlinedTextField(
+                value = uiState.source,
+                onValueChange = viewModel::onSourceChange,
+                label = { Text("Origen de la cita") },
+                placeholder = { Text("Escribe cualquier canal o referencia") },
+                supportingText = { Text("Puedes usar una opción sugerida o escribir otra. Máximo 50 caracteres.") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+            )
+
+            if (uiState.isEditMode) {
+                SectionHeader("Estado de la cita")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                ) {
+                    APPOINTMENT_STATUSES.forEach { status ->
+                        FilterChip(
+                            selected = uiState.status == status,
+                            onClick = { viewModel.onStatusChange(status) },
+                            label = { Text(status) }
+                        )
+                    }
+                }
+                if (uiState.status == "Instalada" && uiState.originalStatus != "Instalada") {
+                    Text(
+                        "Al guardar, se abrirá el cierre de instalación para registrar el servicio y emitir su garantía.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+                if (uiState.status == "Cancelada") {
+                    OutlinedTextField(
+                        value = uiState.cancellationReason,
+                        onValueChange = viewModel::onCancellationReasonChange,
+                        label = { Text("Motivo de cancelación") },
+                        minLines = 2,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    )
+                }
+            }
 
             SectionHeader("Fecha y hora")
             Row(
@@ -241,6 +301,34 @@ fun AppointmentFormScreen(
                     modifier = Modifier.weight(1f)
                 )
             }
+
+            SectionHeader("Agenda de instalación")
+            OutlinedTextField(
+                value = uiState.technicianName,
+                onValueChange = viewModel::onTechnicianChange,
+                label = { Text("Técnico responsable") },
+                placeholder = { Text("Nombre del técnico") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = uiState.serviceBayName,
+                onValueChange = viewModel::onServiceBayChange,
+                label = { Text("Bahía o espacio") },
+                placeholder = { Text("Ej. Bahía 1 o Domicilio") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            )
+            DropdownSelector(
+                label = "Duración estimada",
+                items = listOf(60, 90, 120, 150, 180, 240),
+                selected = uiState.durationMinutes,
+                labelOf = { "$it minutos" },
+                onSelect = viewModel::onDurationChange,
+                modifier = Modifier.fillMaxWidth()
+            )
 
             SectionHeader("Ubicación del servicio")
             OutlinedTextField(
@@ -290,17 +378,17 @@ fun AppointmentFormScreen(
                 )
             }
 
-            if (!uiState.isEditMode) {
-                SectionHeader("Vehículo")
-                VehicleSearchField(
-                    state = vehicleSearch,
-                    onQueryChange = viewModel.vehicleSearcher::onQueryChange,
-                    onSelect = viewModel.vehicleSearcher::select,
-                    onClear = viewModel.vehicleSearcher::clear
-                )
+            SectionHeader("Vehículo")
+            VehicleSearchField(
+                state = vehicleSearch,
+                onQueryChange = viewModel.vehicleSearcher::onQueryChange,
+                onSelect = viewModel.vehicleSearcher::select,
+                onClear = viewModel.vehicleSearcher::clear
+            )
 
-                if (!uiState.isRevision) SectionHeader("Productos / servicios")
-                if (!uiState.isRevision) Row(
+            if (!uiState.isRevision) {
+                SectionHeader("Productos / servicios")
+                Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
@@ -376,7 +464,8 @@ fun AppointmentFormScreen(
                 uiState.selectedProducts.filter { it.product.id == productId && it.bulbTypeId == variantId }.sumOf { it.quantity }
             },
             onPick = viewModel::addProduct,
-            onDismiss = { showProductSheet = false }
+            onDismiss = { showProductSheet = false },
+            onlyInStock = false
         )
     }
 }

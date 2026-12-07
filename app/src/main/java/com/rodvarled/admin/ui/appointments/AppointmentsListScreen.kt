@@ -24,8 +24,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.rodvarled.admin.ui.components.EmptyState
@@ -68,6 +72,34 @@ fun AppointmentsListScreen(navController: NavHostController, viewModel: Appointm
                         selected = uiState.filter == filter,
                         onClick = { viewModel.onFilterChange(filter) },
                         label = { Text(filter) }
+                    )
+                }
+            }
+
+            val agendaDays = remember { (0L..6L).map { LocalDate.now().plusDays(it) } }
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                modifier = Modifier.padding(top = 8.dp)
+            ) {
+                item(key = "all_dates") {
+                    FilterChip(
+                        selected = uiState.selectedDate == null,
+                        onClick = { viewModel.onDateChange(null) },
+                        label = { Text("Todos los días") }
+                    )
+                }
+                items(agendaDays) { date ->
+                    val dateValue = date.toString()
+                    val label = when (date.dayOfMonth) {
+                        LocalDate.now().dayOfMonth -> "Hoy"
+                        LocalDate.now().plusDays(1).dayOfMonth -> "Mañana"
+                        else -> "${date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale("es", "MX")).replaceFirstChar { it.uppercase() }} ${date.dayOfMonth}"
+                    }
+                    FilterChip(
+                        selected = uiState.selectedDate == dateValue,
+                        onClick = { viewModel.onDateChange(dateValue) },
+                        label = { Text(label) }
                     )
                 }
             }

@@ -14,6 +14,8 @@ fun appointmentStatusStyle(status: String): StatusStyle = when (status) {
 fun quoteStatusStyle(status: String): StatusStyle = when (status) {
     "Draft", "Borrador de Cita" -> StatusStyle(Color(0xFF475569), Color(0xFFF1F5F9))
     "Pendiente" -> StatusStyle(Color(0xFFB45309), Color(0xFFFFFBEB))
+    "Aprobada" -> StatusStyle(Color(0xFF047857), Color(0xFFECFDF5))
+    "Rechazada" -> StatusStyle(Color(0xFFB91C1C), Color(0xFFFEF2F2))
     "Agendado" -> StatusStyle(Color(0xFF1E40AF), Color(0xFFEFF6FF))
     "Instalado" -> StatusStyle(Color(0xFF047857), Color(0xFFECFDF5))
     "Cancelado" -> StatusStyle(Color(0xFFB91C1C), Color(0xFFFEF2F2))

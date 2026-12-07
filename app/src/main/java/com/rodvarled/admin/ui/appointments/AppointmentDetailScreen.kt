@@ -264,6 +264,9 @@ fun AppointmentDetailScreen(
 
                             InfoLine("Fecha", formatAppointmentDate(appointment.requestedDate))
                             formatAppointmentTime(appointment.requestedTime)?.let { InfoLine("Hora", it) }
+                            InfoLine("Duración", "${appointment.durationMinutes ?: 120} minutos")
+                            appointment.technicianName?.takeIf { it.isNotBlank() }?.let { InfoLine("Técnico", it) }
+                            appointment.serviceBayName?.takeIf { it.isNotBlank() }?.let { InfoLine("Bahía", it) }
                             InfoLine("Vehículo", appointment.vehicleInfo)
                             InfoLine("Origen", appointment.source)
                             if (appointment.isRevision) {
@@ -273,6 +276,16 @@ fun AppointmentDetailScreen(
                                 )
                             }
                             appointment.quoteTotal?.let { InfoLine("Total Cotizado", "$${"%.2f".format(it)} MXN") }
+                            if (appointment.stockReservationStatus != "Sin productos") {
+                                val reservationLabel = when (appointment.stockReservationStatus) {
+                                    "Completa" -> "${appointment.reservedStockQuantity} de ${appointment.requestedStockQuantity} piezas apartadas"
+                                    "Parcial" -> "${appointment.reservedStockQuantity} de ${appointment.requestedStockQuantity} piezas apartadas"
+                                    "Consumida" -> "Consumido en la instalación"
+                                    "Liberada" -> "Liberado"
+                                    else -> "Pendiente de apartar"
+                                }
+                                InfoLine("Inventario", reservationLabel)
+                            }
                             if (!appointment.notes.isNullOrBlank()) InfoLine("Notas u Observaciones", appointment.notes)
                             if (appointment.itinerarySentAt != null) InfoLine("Itinerario", "Enviado por WhatsApp ✓")
 
@@ -300,6 +313,17 @@ fun AppointmentDetailScreen(
                                     Text(if (appointment.serviceLatitude != null) "Navegar con Google Maps" else "Buscar en Google Maps")
                                 }
                             }
+                        }
+                    }
+
+                    if (appointment.stockReservationStatus in setOf("Pendiente", "Parcial", "Liberada")
+                        && appointment.status !in setOf("Cancelada", "Instalada")) {
+                        OutlinedButton(
+                            onClick = viewModel::reserveStock,
+                            enabled = !uiState.actionInProgress,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Actualizar reserva de inventario")
                         }
                     }
 

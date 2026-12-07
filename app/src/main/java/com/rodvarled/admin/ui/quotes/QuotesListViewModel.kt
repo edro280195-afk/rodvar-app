@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-val QUOTE_FILTERS = listOf("Todas", "Draft", "Pendiente", "Agendado", "Instalado", "Cancelado")
+val QUOTE_FILTERS = listOf("Todas", "Draft", "Pendiente", "Aprobada", "Rechazada", "Agendado", "Instalado", "Cancelado")
 
 data class QuotesListUiState(
     val isLoading: Boolean = true,

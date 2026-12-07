@@ -12,7 +12,11 @@ data class QuoteSummary(
     val vehicleTrimId: Int? = null,
     val total: Double,
     val status: String,
-    val createdAt: String? = null
+    val createdAt: String? = null,
+    val customerId: Int? = null,
+    val validUntil: String? = null,
+    val customerRespondedAt: String? = null,
+    val notes: String? = null
 )
 
 @Serializable
@@ -59,4 +63,12 @@ data class QuoteResponse(
     val total: Double,
     val status: String,
     val message: String
+)
+
+@Serializable
+data class QuoteShareResponse(
+    val portalUrl: String,
+    val folio: String,
+    val customerName: String,
+    val total: Double
 )

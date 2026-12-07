@@ -16,4 +16,5 @@ class QuotesRepository @Inject constructor(
     suspend fun getItems(id: Int) = safeApiCall { api.getQuoteItems(id) }
     suspend fun update(id: Int, request: UpdateQuoteRequest) = safeApiCall { api.updateQuote(id, request) }
     suspend fun updateStatus(id: Int, status: String) = safeApiCall { api.updateStatus(id, UpdateQuoteStatusRequest(status)) }
+    suspend fun share(id: Int) = safeApiCall { api.share(id) }
 }

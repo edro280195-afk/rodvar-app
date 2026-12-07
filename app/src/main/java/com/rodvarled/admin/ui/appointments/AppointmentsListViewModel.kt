@@ -18,6 +18,7 @@ data class AppointmentsListUiState(
     val allAppointments: List<AppointmentSummary> = emptyList(),
     val filtered: List<AppointmentSummary> = emptyList(),
     val filter: String = "Todas",
+    val selectedDate: String? = null,
     val query: String = "",
     val error: String? = null
 )
@@ -35,7 +36,7 @@ class AppointmentsListViewModel @Inject constructor(
             repository.observeAppointments().collect { appointments ->
                 _uiState.value = _uiState.value.copy(
                     allAppointments = appointments,
-                    filtered = applyFilters(appointments, _uiState.value.filter, _uiState.value.query)
+                    filtered = applyFilters(appointments, _uiState.value.filter, _uiState.value.query, _uiState.value.selectedDate)
                 )
             }
         }
@@ -54,22 +55,36 @@ class AppointmentsListViewModel @Inject constructor(
     fun onFilterChange(filter: String) {
         _uiState.value = _uiState.value.copy(
             filter = filter,
-            filtered = applyFilters(_uiState.value.allAppointments, filter, _uiState.value.query)
+            filtered = applyFilters(_uiState.value.allAppointments, filter, _uiState.value.query, _uiState.value.selectedDate)
         )
     }
 
     fun onQueryChange(query: String) {
         _uiState.value = _uiState.value.copy(
             query = query,
-            filtered = applyFilters(_uiState.value.allAppointments, _uiState.value.filter, query)
+            filtered = applyFilters(_uiState.value.allAppointments, _uiState.value.filter, query, _uiState.value.selectedDate)
         )
     }
 
-    private fun applyFilters(list: List<AppointmentSummary>, filter: String, query: String): List<AppointmentSummary> {
+    fun onDateChange(date: String?) {
+        val state = _uiState.value
+        _uiState.value = state.copy(
+            selectedDate = date,
+            filtered = applyFilters(state.allAppointments, state.filter, state.query, date)
+        )
+    }
+
+    private fun applyFilters(list: List<AppointmentSummary>, filter: String, query: String, selectedDate: String?): List<AppointmentSummary> {
         var result = if (filter == "Todas") list else list.filter { it.status == filter }
+        if (selectedDate != null) result = result.filter { it.requestedDate == selectedDate }
         if (query.isNotBlank()) {
             val q = query.trim().lowercase()
-            result = result.filter { it.customerName.lowercase().contains(q) || it.customerPhone.contains(q) }
+            result = result.filter {
+                it.customerName.lowercase().contains(q)
+                    || it.customerPhone.contains(q)
+                    || it.technicianName?.lowercase()?.contains(q) == true
+                    || it.serviceBayName?.lowercase()?.contains(q) == true
+            }
         }
         return result.sortedWith(compareByDescending { it.requestedDate ?: "" })
     }
