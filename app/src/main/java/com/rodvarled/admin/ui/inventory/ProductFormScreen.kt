@@ -1,6 +1,13 @@
 package com.rodvarled.admin.ui.inventory
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -13,10 +20,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Payments
@@ -29,10 +40,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -45,6 +58,7 @@ import com.rodvarled.admin.ui.components.BigButton
 import com.rodvarled.admin.ui.components.BigField
 import com.rodvarled.admin.ui.components.BottomDock
 import com.rodvarled.admin.ui.components.ChoicePill
+import com.rodvarled.admin.ui.components.ConfirmDialog
 import com.rodvarled.admin.ui.components.ExpandRow
 import com.rodvarled.admin.ui.components.NoticeCard
 import com.rodvarled.admin.ui.components.PhotoCaptureField
@@ -55,6 +69,7 @@ import com.rodvarled.admin.ui.components.SoftCard
 import com.rodvarled.admin.ui.components.SwitchRow
 import com.rodvarled.admin.ui.components.Tone
 import com.rodvarled.admin.ui.components.formatMoney
+import com.rodvarled.admin.ui.theme.RodvarPrimary
 import com.rodvarled.admin.ui.theme.RodvarTextSecondary
 
 data class ProductFormActions(
@@ -72,6 +87,12 @@ data class ProductFormActions(
     val onWattage: (String) -> Unit = {},
     val onVoltage: (String) -> Unit = {},
     val onCooling: (String) -> Unit = {},
+    val onChip: (String) -> Unit = {},
+    val onAddPhoto: (String) -> Unit = {},
+    val onSelectImage: (Int?) -> Unit = {},
+    val onMakeImageMain: (Int) -> Unit = {},
+    val onMoveImage: (Int, Int) -> Unit = { _, _ -> },
+    val onRemoveImage: (Int) -> Unit = {},
     val onStock: (String) -> Unit = {},
     val onLowStock: (String) -> Unit = {},
     val onActive: (Boolean) -> Unit = {},
@@ -114,6 +135,12 @@ fun ProductFormScreen(
             onWattage = viewModel::onWattageChange,
             onVoltage = viewModel::onVoltageRangeChange,
             onCooling = viewModel::onCoolingSystemChange,
+            onChip = viewModel::onChipChange,
+            onAddPhoto = viewModel::addPhoto,
+            onSelectImage = viewModel::selectImage,
+            onMakeImageMain = viewModel::makeImageMain,
+            onMoveImage = viewModel::moveImage,
+            onRemoveImage = viewModel::removeImage,
             onStock = viewModel::onStockChange,
             onLowStock = viewModel::onLowStockThresholdChange,
             onActive = viewModel::onActiveChange,
@@ -156,6 +183,7 @@ fun ProductFormContent(
                 onValueChange = { it?.let(actions.onPhoto) },
                 removable = false
             )
+            if (uiState.productId != null) PhotosSection(uiState, actions)
             BigField(
                 value = uiState.name,
                 onValueChange = actions.onName,
@@ -183,6 +211,13 @@ fun ProductFormContent(
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
             }
+            // A la vista y no escondido: los productos nuevos nacen apagados y aquí se activan al ponerles precio.
+            SwitchRow(
+                title = "A la venta",
+                subtitle = "Apagado, no sale en tu página ni al cotizar o instalar",
+                checked = uiState.isActive,
+                onCheckedChange = actions.onActive
+            )
 
             ExpandRow(
                 text = "Más detalles",
@@ -235,6 +270,13 @@ private fun ProductDetailsFields(uiState: ProductFormUiState, actions: ProductFo
         BigField(value = uiState.voltageRange, onValueChange = actions.onVoltage, label = "Voltaje", modifier = Modifier.weight(1f))
         BigField(value = uiState.coolingSystem, onValueChange = actions.onCooling, label = "Enfriamiento", modifier = Modifier.weight(1f))
     }
+    BigField(
+        value = uiState.chip,
+        onValueChange = actions.onChip,
+        label = "Chip de los LED (solo para ti)",
+        placeholder = "Ejemplo: CSP7535",
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters)
+    )
     BigField(value = uiState.slug, onValueChange = actions.onSlug, label = "Dirección en tu página (se pone sola)")
 
     SectionTitle("Cuántos hay")
@@ -270,12 +312,70 @@ private fun ProductDetailsFields(uiState: ProductFormUiState, actions: ProductFo
             available.forEach { type -> ChoicePill(false, type.name, { actions.onAddVariant(type) }, minHeight = 44.dp) }
         }
     }
-    SwitchRow(
-        title = "A la venta",
-        subtitle = "Apágalo si ya no lo manejas",
-        checked = uiState.isActive,
-        onCheckedChange = actions.onActive
+}
+
+/** Fotos extra del foco: se ven en fila, se toca una para hacerla principal, moverla o quitarla. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PhotosSection(uiState: ProductFormUiState, actions: ProductFormActions) {
+    var confirmRemove by remember { mutableStateOf<Int?>(null) }
+    val shape = RoundedCornerShape(18.dp)
+
+    SectionTitle("Más fotos")
+    if (uiState.images.isEmpty()) {
+        Text("Agrega fotos desde otros ángulos para tu página.", style = MaterialTheme.typography.bodyMedium, color = RodvarTextSecondary)
+    } else {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            itemsIndexed(uiState.images, key = { _, image -> image.id }) { index, image ->
+                val selected = uiState.selectedImageId == image.id
+                Box(
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(shape)
+                        .border(if (selected) 3.dp else 0.dp, if (selected) RodvarPrimary else androidx.compose.ui.graphics.Color.Transparent, shape)
+                        .clickable { actions.onSelectImage(if (selected) null else image.id) }
+                ) {
+                    ProductPhoto(image.imageUrl, Modifier.fillMaxSize(), radius = 18.dp)
+                    Pill("${index + 1}", modifier = Modifier.align(Alignment.TopStart).padding(4.dp))
+                }
+            }
+        }
+        val selectedIndex = uiState.images.indexOfFirst { it.id == uiState.selectedImageId }
+        if (selectedIndex >= 0) {
+            val image = uiState.images[selectedIndex]
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChoicePill(false, "Hacerla la principal", { actions.onMakeImageMain(image.id) }, icon = Icons.Filled.Star, minHeight = 44.dp)
+                if (selectedIndex > 0) {
+                    ChoicePill(false, "Antes", { actions.onMoveImage(image.id, -1) }, icon = Icons.AutoMirrored.Filled.ArrowBack, minHeight = 44.dp)
+                }
+                if (selectedIndex < uiState.images.lastIndex) {
+                    ChoicePill(false, "Después", { actions.onMoveImage(image.id, 1) }, icon = Icons.AutoMirrored.Filled.ArrowForward, minHeight = 44.dp)
+                }
+                ChoicePill(false, "Quitar", { confirmRemove = image.id }, icon = Icons.Outlined.Delete, minHeight = 44.dp)
+            }
+        }
+    }
+    PhotoCaptureField(
+        label = if (uiState.isUpdatingImages) "Subiendo foto…" else "Agregar otra foto",
+        base64Value = null,
+        onValueChange = { it?.let(actions.onAddPhoto) },
+        height = 96.dp,
+        removable = false
     )
+
+    confirmRemove?.let { imageId ->
+        ConfirmDialog(
+            title = "¿Quitar esta foto?",
+            message = "Deja de salir en la página de este foco.",
+            confirmLabel = "Quitar",
+            isDanger = true,
+            onConfirm = {
+                actions.onRemoveImage(imageId)
+                confirmRemove = null
+            },
+            onDismiss = { confirmRemove = null }
+        )
+    }
 }
 
 @Composable

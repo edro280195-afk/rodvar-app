@@ -5,6 +5,8 @@ import com.rodvarled.admin.data.local.CachedProductEntity
 import com.rodvarled.admin.data.local.ProductCacheDao
 import com.rodvarled.admin.data.remote.api.CatalogApi
 import com.rodvarled.admin.data.remote.dto.ProductDetail
+import com.rodvarled.admin.data.remote.dto.ProductImageOrderRequest
+import com.rodvarled.admin.data.remote.dto.ProductImageUploadRequest
 import com.rodvarled.admin.data.remote.dto.ProductSaveRequest
 import com.rodvarled.admin.data.remote.dto.StockAdjustRequest
 import com.rodvarled.admin.data.remote.dto.UploadProductImageRequest
@@ -20,14 +22,20 @@ class CatalogRepository @Inject constructor(
     private val cacheDao: ProductCacheDao,
     private val json: Json
 ) {
+    /** Solo los productos a la venta: lo que se puede cotizar, apartar o instalar. */
     fun observeProducts(): Flow<List<ProductDetail>> =
+        cacheDao.observeActive().map { rows -> rows.map { json.decodeFromString(ProductDetail.serializer(), it.json) } }
+
+    /** Todos, también los que no están a la venta todavía: para el inventario y las compras. */
+    fun observeAllProducts(): Flow<List<ProductDetail>> =
         cacheDao.observeAll().map { rows -> rows.map { json.decodeFromString(ProductDetail.serializer(), it.json) } }
 
     fun observeLowStock(): Flow<List<ProductDetail>> =
         cacheDao.observeLowStock().map { rows -> rows.map { json.decodeFromString(ProductDetail.serializer(), it.json) } }
 
     suspend fun refresh(): Result<Unit> = safeApiCall {
-        val products = api.getProducts()
+        // El administrador también necesita ver los que aún no están a la venta para ponerles precio y activarlos.
+        val products = api.getProducts(includeInactive = true)
         cacheDao.replaceAll(products.map { it.toCacheEntity() })
     }
 
@@ -93,6 +101,23 @@ class CatalogRepository @Inject constructor(
         api.uploadProductImage(productId, UploadProductImageRequest(imageBase64))
     }
 
+    // Fotos extra: cada cambio devuelve cómo quedaron las fotos y se refresca la lista (la principal puede cambiar).
+    suspend fun addProductImage(productId: Int, imageBase64: String) = safeApiCall {
+        api.addProductImage(productId, ProductImageUploadRequest(imageBase64)).also { refresh() }
+    }
+
+    suspend fun reorderProductImages(productId: Int, imageIds: List<Int>) = safeApiCall {
+        api.reorderProductImages(productId, ProductImageOrderRequest(imageIds)).also { refresh() }
+    }
+
+    suspend fun deleteProductImage(productId: Int, imageId: Int) = safeApiCall {
+        api.deleteProductImage(productId, imageId).also { refresh() }
+    }
+
+    suspend fun makeProductImageMain(productId: Int, imageId: Int) = safeApiCall {
+        api.makeProductImageMain(productId, imageId).also { refresh() }
+    }
+
     private fun ProductDetail.toCacheEntity(): CachedProductEntity {
         val effectiveStock = if (variants.isNotEmpty()) variants.sumOf { it.stock } else stock
         val isLow = if (variants.isNotEmpty()) {
@@ -106,7 +131,7 @@ class CatalogRepository @Inject constructor(
             categoryId = categoryId,
             stock = effectiveStock,
             isLowStock = isLow,
-            isActive = true,
+            isActive = isActive,
             json = json.encodeToString(ProductDetail.serializer(), this)
         )
     }

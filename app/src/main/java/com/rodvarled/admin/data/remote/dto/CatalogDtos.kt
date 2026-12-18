@@ -32,13 +32,43 @@ data class ProductDetail(
     val wattage: Int? = null,
     val voltageRange: String? = null,
     val coolingSystem: String? = null,
+    /** Chip de los LED (CSP7535…). Solo lo devuelve el servidor al administrador. */
+    val chip: String? = null,
     val mainImageUrl: String? = null,
     val categoryId: Int,
     val bulbTypeId: Int? = null,
     val stock: Int,
     val lowStockThreshold: Int? = null,
     val isActive: Boolean = true,
-    val variants: List<BulbTypeVariant> = emptyList()
+    val variants: List<BulbTypeVariant> = emptyList(),
+    /** Fotos extra del producto, en el orden en que se muestran. */
+    val images: List<ProductImage> = emptyList()
+)
+
+@Serializable
+data class ProductImage(
+    val id: Int,
+    val imageUrl: String,
+    val altText: String? = null,
+    val sortOrder: Int = 0
+)
+
+/** Estado de las fotos del producto después de agregar, ordenar, quitar o cambiar la principal. */
+@Serializable
+data class ProductImagesResponse(
+    val mainImageUrl: String? = null,
+    val images: List<ProductImage> = emptyList()
+)
+
+@Serializable
+data class ProductImageUploadRequest(
+    val imageBase64: String,
+    val altText: String? = null
+)
+
+@Serializable
+data class ProductImageOrderRequest(
+    val imageIds: List<Int>
 )
 
 @Serializable
@@ -65,6 +95,7 @@ data class ProductSaveRequest(
     val wattage: Int? = null,
     val voltageRange: String? = null,
     val coolingSystem: String? = null,
+    val chip: String? = null,
     val mainImageUrl: String? = null,
     val sortOrder: Int = 0,
     val isActive: Boolean = true,

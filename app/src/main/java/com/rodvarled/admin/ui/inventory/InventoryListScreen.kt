@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -75,6 +76,7 @@ data class InventoryListActions(
     val onQueryChange: (String) -> Unit = {},
     val onShowAll: () -> Unit = {},
     val onShowLowStock: () -> Unit = {},
+    val onShowInactive: () -> Unit = {},
     val onCategory: (Int) -> Unit = {},
     val onRefresh: () -> Unit = {},
     val onOpen: (Int) -> Unit = {},
@@ -116,6 +118,7 @@ fun InventoryListScreen(navController: NavHostController, viewModel: InventoryLi
             onQueryChange = viewModel::onQueryChange,
             onShowAll = viewModel::showAll,
             onShowLowStock = viewModel::showLowStock,
+            onShowInactive = viewModel::showInactive,
             onCategory = viewModel::onCategorySelected,
             onRefresh = viewModel::refresh,
             onOpen = { navController.navigate(Screen.ProductDetail.of(it)) },
@@ -150,11 +153,16 @@ fun InventoryListContent(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
         ) {
             item {
-                ChoicePill(uiState.selectedCategoryId == null && !uiState.onlyLowStock, "Todos", actions.onShowAll, minHeight = 44.dp)
+                ChoicePill(uiState.selectedCategoryId == null && !uiState.onlyLowStock && !uiState.onlyInactive, "Todos", actions.onShowAll, minHeight = 44.dp)
             }
             item {
                 val count = uiState.lowStockCount
                 ChoicePill(uiState.onlyLowStock, if (count > 0) "Se acaban ($count)" else "Se acaban", actions.onShowLowStock, minHeight = 44.dp)
+            }
+            if (uiState.inactiveCount > 0) {
+                item {
+                    ChoicePill(uiState.onlyInactive, "Sin activar (${uiState.inactiveCount})", actions.onShowInactive, minHeight = 44.dp)
+                }
             }
             items(uiState.categories, key = { it.id }) { category ->
                 ChoicePill(uiState.selectedCategoryId == category.id, category.name, { actions.onCategory(category.id) }, minHeight = 44.dp)
@@ -205,7 +213,7 @@ fun InventoryListContent(
 private fun ProductTile(product: ProductDetail, actions: InventoryListActions, modifier: Modifier = Modifier) {
     val stock = product.effectiveStock()
     val running = stock <= 0 || product.isLowStock()
-    SoftCard(modifier = modifier, onClick = { actions.onOpen(product.id) }, padding = 10.dp, radius = 26.dp) {
+    SoftCard(modifier = modifier.alpha(if (product.isActive) 1f else 0.72f), onClick = { actions.onOpen(product.id) }, padding = 10.dp, radius = 26.dp) {
         ProductPhoto(product.mainImageUrl, Modifier.fillMaxWidth().height(84.dp))
         Text(
             product.name,
@@ -217,6 +225,10 @@ private fun ProductTile(product: ProductDetail, actions: InventoryListActions, m
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(formatMoney(product.promotionPrice ?: product.price), style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp))
             if (product.promotionPrice != null) Pill("Oferta", tone = Tone.Green)
+        }
+        if (!product.isActive) {
+            // Los productos nuevos nacen sin precio y apagados: aquí se ve qué les falta para salir a la venta.
+            Pill(if (product.price <= 0.0) "Sin precio · sin activar" else "Sin activar", tone = Tone.Amber, modifier = Modifier.padding(top = 4.dp))
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,

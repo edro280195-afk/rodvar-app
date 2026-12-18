@@ -30,7 +30,11 @@ interface ProductCacheDao {
     @Query("SELECT * FROM cached_products ORDER BY name ASC")
     fun observeAll(): Flow<List<CachedProductEntity>>
 
-    @Query("SELECT * FROM cached_products WHERE isLowStock = 1 ORDER BY name ASC")
+    /** Solo los que están a la venta: lo que se puede cotizar, apartar o instalar. */
+    @Query("SELECT * FROM cached_products WHERE isActive = 1 ORDER BY name ASC")
+    fun observeActive(): Flow<List<CachedProductEntity>>
+
+    @Query("SELECT * FROM cached_products WHERE isLowStock = 1 AND isActive = 1 ORDER BY name ASC")
     fun observeLowStock(): Flow<List<CachedProductEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

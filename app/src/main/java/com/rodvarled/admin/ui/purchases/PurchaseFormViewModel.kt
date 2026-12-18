@@ -117,7 +117,7 @@ class PurchaseFormViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            catalogRepository.observeProducts().collect { products ->
+            catalogRepository.observeAllProducts().collect { products ->
                 _uiState.value = _uiState.value.copy(products = products)
             }
         }

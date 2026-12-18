@@ -87,7 +87,7 @@ class StockEntryViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            catalogRepository.observeProducts().collect { products ->
+            catalogRepository.observeAllProducts().collect { products ->
                 val state = _uiState.value
                 _uiState.value = state.copy(products = products)
                 if (!preselected && initialProductId != null) {

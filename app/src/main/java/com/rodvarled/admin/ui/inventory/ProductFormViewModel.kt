@@ -6,6 +6,8 @@ import com.rodvarled.admin.core.pricing.ChargeMath
 import com.rodvarled.admin.core.util.toUserMessage
 import com.rodvarled.admin.data.remote.dto.BulbTypeVariantSaveRequest
 import com.rodvarled.admin.data.remote.dto.ProductCategory
+import com.rodvarled.admin.data.remote.dto.ProductImage
+import com.rodvarled.admin.data.remote.dto.ProductImagesResponse
 import com.rodvarled.admin.data.remote.dto.ProductSaveRequest
 import com.rodvarled.admin.data.remote.dto.SimpleLookup
 import com.rodvarled.admin.data.repository.CatalogRepository
@@ -49,12 +51,18 @@ data class ProductFormUiState(
     val wattage: String = "",
     val voltageRange: String = "9V - 32V",
     val coolingSystem: String = "",
+    val chip: String = "",
     val mainImageUrl: String? = null,
     val bulbTypeId: Int? = null,
     val stock: String = "0",
     val lowStockThreshold: String = "",
     val isActive: Boolean = true,
     val variants: List<ProductVariantForm> = emptyList(),
+
+    /** Fotos extra del foco (solo cuando ya existe: se suben directo al servidor). */
+    val images: List<ProductImage> = emptyList(),
+    val selectedImageId: Int? = null,
+    val isUpdatingImages: Boolean = false,
 
     val productId: Int? = null
 )
@@ -107,6 +115,8 @@ class ProductFormViewModel @Inject constructor(
                         wattage = p.wattage?.toString() ?: "",
                         voltageRange = p.voltageRange ?: "",
                         coolingSystem = p.coolingSystem ?: "",
+                        chip = p.chip ?: "",
+                        images = p.images,
                         mainImageUrl = p.mainImageUrl,
                         bulbTypeId = p.bulbTypeId,
                         stock = p.stock.toString(),
@@ -140,6 +150,7 @@ class ProductFormViewModel @Inject constructor(
     fun onWattageChange(value: String) { _uiState.value = _uiState.value.copy(wattage = value) }
     fun onVoltageRangeChange(value: String) { _uiState.value = _uiState.value.copy(voltageRange = value) }
     fun onCoolingSystemChange(value: String) { _uiState.value = _uiState.value.copy(coolingSystem = value) }
+    fun onChipChange(value: String) { _uiState.value = _uiState.value.copy(chip = value) }
     fun onStockChange(value: String) { _uiState.value = _uiState.value.copy(stock = value) }
     fun onLowStockThresholdChange(value: String) { _uiState.value = _uiState.value.copy(lowStockThreshold = value) }
     fun onCategorySelected(category: ProductCategory) { _uiState.value = _uiState.value.copy(selectedCategory = category) }
@@ -181,6 +192,46 @@ class ProductFormViewModel @Inject constructor(
         }
     }
 
+    // ---- Fotos extra: cada cambio se manda de inmediato al servidor y la pantalla toma cómo quedaron ----
+
+    fun addPhoto(base64: String) = runImageOperation { productId -> repository.addProductImage(productId, base64) }
+
+    fun selectImage(imageId: Int?) { _uiState.value = _uiState.value.copy(selectedImageId = imageId) }
+
+    fun makeImageMain(imageId: Int) = runImageOperation { productId -> repository.makeProductImageMain(productId, imageId) }
+
+    fun removeImage(imageId: Int) = runImageOperation { productId -> repository.deleteProductImage(productId, imageId) }
+
+    /** Mueve la foto una posición: delta -1 la acerca al principio, +1 al final. */
+    fun moveImage(imageId: Int, delta: Int) {
+        val ids = _uiState.value.images.map { it.id }.toMutableList()
+        val from = ids.indexOf(imageId)
+        val to = from + delta
+        if (from < 0 || to !in ids.indices) return
+        ids.add(to, ids.removeAt(from))
+        runImageOperation { productId -> repository.reorderProductImages(productId, ids) }
+    }
+
+    private fun runImageOperation(operation: suspend (Int) -> Result<ProductImagesResponse>) {
+        val state = _uiState.value
+        val productId = state.productId ?: return
+        if (state.isUpdatingImages) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isUpdatingImages = true, error = null)
+            operation(productId)
+                .onSuccess { response ->
+                    val current = _uiState.value
+                    _uiState.value = current.copy(
+                        isUpdatingImages = false,
+                        images = response.images,
+                        mainImageUrl = response.mainImageUrl ?: current.mainImageUrl,
+                        selectedImageId = current.selectedImageId?.takeIf { id -> response.images.any { it.id == id } }
+                    )
+                }
+                .onFailure { _uiState.value = _uiState.value.copy(isUpdatingImages = false, error = it.toUserMessage()) }
+        }
+    }
+
     fun save() {
         val state = _uiState.value
         if (state.name.isBlank() || state.selectedCategory == null || state.price.toDoubleOrNull() == null || state.cost.toDoubleOrNull() == null) {
@@ -204,6 +255,7 @@ class ProductFormViewModel @Inject constructor(
             wattage = state.wattage.toIntOrNull(),
             voltageRange = state.voltageRange.ifBlank { null },
             coolingSystem = state.coolingSystem.ifBlank { null },
+            chip = state.chip.ifBlank { null },
             mainImageUrl = state.mainImageUrl?.takeUnless { it.startsWith("data:") },
             isActive = state.isActive,
             stock = state.stock.toIntOrNull() ?: 0,

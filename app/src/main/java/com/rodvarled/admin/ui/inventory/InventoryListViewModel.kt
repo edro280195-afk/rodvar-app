@@ -27,15 +27,19 @@ data class InventoryListUiState(
     val categories: List<ProductCategory> = emptyList(),
     val selectedCategoryId: Int? = null,
     val onlyLowStock: Boolean = false,
+    /** Solo los que todavía no están a la venta (recién creados, sin precio o apagados). */
+    val onlyInactive: Boolean = false,
     val query: String = "",
     val snackbarMessage: String? = null,
     /** Foco al que se le acaba de quitar uno, para poder deshacerlo. */
     val undoProductId: Int? = null,
     val error: String? = null
 ) {
-    val totalProductsCount: Int get() = all.size
-    val totalStockUnits: Int get() = all.sumOf { it.effectiveStock() }
-    val lowStockCount: Int get() = all.count { it.isLowStock() }
+    // Los totales cuentan solo lo que está a la venta; lo demás aparece aparte como "Sin activar".
+    val totalProductsCount: Int get() = all.count { it.isActive }
+    val totalStockUnits: Int get() = all.filter { it.isActive }.sumOf { it.effectiveStock() }
+    val lowStockCount: Int get() = all.count { it.isActive && it.isLowStock() }
+    val inactiveCount: Int get() = all.count { !it.isActive }
 }
 
 @HiltViewModel
@@ -48,7 +52,7 @@ class InventoryListViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            repository.observeProducts().collect { products ->
+            repository.observeAllProducts().collect { products ->
                 _uiState.value = _uiState.value.copy(all = products, filtered = applyFilters(products))
             }
         }
@@ -75,18 +79,21 @@ class InventoryListViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(query = query, filtered = applyFilters(_uiState.value.all, query))
     }
 
-    /** Los filtros son de una sola opción: todos, los que se acaban o una categoría. */
-    fun showAll() = applySelection(categoryId = null, onlyLowStock = false)
+    /** Los filtros son de una sola opción: todos, los que se acaban, los sin activar o una categoría. */
+    fun showAll() = applySelection(categoryId = null, onlyLowStock = false, onlyInactive = false)
 
-    fun onCategorySelected(categoryId: Int) = applySelection(categoryId = categoryId, onlyLowStock = false)
+    fun onCategorySelected(categoryId: Int) = applySelection(categoryId = categoryId, onlyLowStock = false, onlyInactive = false)
 
-    fun showLowStock() = applySelection(categoryId = null, onlyLowStock = true)
+    fun showLowStock() = applySelection(categoryId = null, onlyLowStock = true, onlyInactive = false)
 
-    private fun applySelection(categoryId: Int?, onlyLowStock: Boolean) {
+    fun showInactive() = applySelection(categoryId = null, onlyLowStock = false, onlyInactive = true)
+
+    private fun applySelection(categoryId: Int?, onlyLowStock: Boolean, onlyInactive: Boolean) {
         _uiState.value = _uiState.value.copy(
             selectedCategoryId = categoryId,
             onlyLowStock = onlyLowStock,
-            filtered = applyFilters(_uiState.value.all, categoryId = categoryId, onlyLowStock = onlyLowStock)
+            onlyInactive = onlyInactive,
+            filtered = applyFilters(_uiState.value.all, categoryId = categoryId, onlyLowStock = onlyLowStock, onlyInactive = onlyInactive)
         )
     }
 
@@ -122,11 +129,13 @@ class InventoryListViewModel @Inject constructor(
         list: List<ProductDetail>,
         query: String = _uiState.value.query,
         categoryId: Int? = _uiState.value.selectedCategoryId,
-        onlyLowStock: Boolean = _uiState.value.onlyLowStock
+        onlyLowStock: Boolean = _uiState.value.onlyLowStock,
+        onlyInactive: Boolean = _uiState.value.onlyInactive
     ): List<ProductDetail> {
         var result = list
         if (categoryId != null) result = result.filter { it.categoryId == categoryId }
-        if (onlyLowStock) result = result.filter { it.isLowStock() }
+        if (onlyLowStock) result = result.filter { it.isActive && it.isLowStock() }
+        if (onlyInactive) result = result.filter { !it.isActive }
         if (query.isNotBlank()) {
             val q = query.trim().lowercase()
             result = result.filter { product ->
@@ -134,6 +143,7 @@ class InventoryListViewModel @Inject constructor(
                 words.any { it.lowercase().contains(q) }
             }
         }
-        return result.sortedBy { it.name }
+        // Primero lo que está a la venta; lo que falta activar va al final.
+        return result.sortedWith(compareBy<ProductDetail> { !it.isActive }.thenBy { it.name })
     }
 }
