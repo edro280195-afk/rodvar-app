@@ -72,4 +72,17 @@ sealed class Screen(val route: String) {
     object Profile : Screen("profile")
     object Reports : Screen("reports")
     object ServiceFee : Screen("service-fee")
+
+    object Purchases : Screen("purchases")
+    object PurchaseDetail : Screen("purchases/{id}") {
+        fun of(id: Int) = "purchases/$id"
+    }
+
+    /** Captura de una compra nueva, o cambio de una que ya existe si llega con id. */
+    object PurchaseForm : Screen("purchases/form?id={id}") {
+        fun create() = "purchases/form"
+        fun edit(id: Int) = "purchases/form?id=$id"
+    }
+    object Suppliers : Screen("suppliers")
+    object CatalogAdmin : Screen("catalog-admin")
 }

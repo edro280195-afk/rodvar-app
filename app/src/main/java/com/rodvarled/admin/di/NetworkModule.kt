@@ -5,7 +5,9 @@ import com.rodvarled.admin.data.auth.AuthInterceptor
 import com.rodvarled.admin.data.auth.TokenAuthenticator
 import com.rodvarled.admin.data.remote.api.AppointmentsApi
 import com.rodvarled.admin.data.remote.api.AuthApi
+import com.rodvarled.admin.data.remote.api.CatalogAdminApi
 import com.rodvarled.admin.data.remote.api.CatalogApi
+import com.rodvarled.admin.data.remote.api.PurchasesApi
 import com.rodvarled.admin.data.remote.api.CompatibilityApi
 import com.rodvarled.admin.data.remote.api.CustomersApi
 import com.rodvarled.admin.data.remote.api.GalleryApi
@@ -170,4 +172,12 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideSettingsApi(@AuthenticatedClient retrofit: Retrofit): SettingsApi = retrofit.create(SettingsApi::class.java)
+
+    @Provides
+    @Singleton
+    fun providePurchasesApi(@AuthenticatedClient retrofit: Retrofit): PurchasesApi = retrofit.create(PurchasesApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideCatalogAdminApi(@AuthenticatedClient retrofit: Retrofit): CatalogAdminApi = retrofit.create(CatalogAdminApi::class.java)
 }

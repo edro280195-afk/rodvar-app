@@ -15,6 +15,7 @@ import com.rodvarled.admin.ui.appointments.AppointmentDetailScreen
 import com.rodvarled.admin.ui.appointments.AppointmentFormScreen
 import com.rodvarled.admin.ui.appointments.AppointmentsListScreen
 import com.rodvarled.admin.ui.appointments.CompleteInstallationScreen
+import com.rodvarled.admin.ui.catalogadmin.CatalogAdminScreen
 import com.rodvarled.admin.ui.compatibility.CompatibilityScreen
 import com.rodvarled.admin.ui.customers.CustomerDetailScreen
 import com.rodvarled.admin.ui.customers.CustomerFormScreen
@@ -31,6 +32,10 @@ import com.rodvarled.admin.ui.media.InstallationMediaScreen
 import com.rodvarled.admin.ui.more.MoreScreen
 import com.rodvarled.admin.ui.more.ServiceFeeScreen
 import com.rodvarled.admin.ui.profile.ProfileScreen
+import com.rodvarled.admin.ui.purchases.PurchaseDetailScreen
+import com.rodvarled.admin.ui.purchases.PurchaseFormScreen
+import com.rodvarled.admin.ui.purchases.PurchasesListScreen
+import com.rodvarled.admin.ui.purchases.SuppliersScreen
 import com.rodvarled.admin.ui.quotes.QuoteDetailScreen
 import com.rodvarled.admin.ui.quotes.QuotesListScreen
 import com.rodvarled.admin.ui.reviews.ReviewsScreen
@@ -193,6 +198,30 @@ fun RodvarNavHost(navController: NavHostController, modifier: Modifier = Modifie
         }
         composable(Screen.ServiceFee.route) {
             ServiceFeeScreen(navController = navController)
+        }
+
+        composable(Screen.Purchases.route) {
+            PurchasesListScreen(navController = navController)
+        }
+        composable(
+            Screen.PurchaseDetail.route,
+            arguments = listOf(navArgument("id") { type = NavType.IntType })
+        ) { backStackEntry ->
+            val id = backStackEntry.arguments?.getInt("id") ?: return@composable
+            PurchaseDetailScreen(purchaseId = id, navController = navController)
+        }
+        composable(
+            Screen.PurchaseForm.route,
+            arguments = listOf(navArgument("id") { type = NavType.IntType; defaultValue = -1 })
+        ) { backStackEntry ->
+            val id = backStackEntry.arguments?.getInt("id")?.takeIf { it > 0 }
+            PurchaseFormScreen(purchaseId = id, navController = navController)
+        }
+        composable(Screen.Suppliers.route) {
+            SuppliersScreen(navController = navController)
+        }
+        composable(Screen.CatalogAdmin.route) {
+            CatalogAdminScreen(navController = navController)
         }
     }
 }
