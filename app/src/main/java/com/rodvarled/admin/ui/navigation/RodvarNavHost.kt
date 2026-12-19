@@ -16,6 +16,9 @@ import com.rodvarled.admin.ui.appointments.AppointmentFormScreen
 import com.rodvarled.admin.ui.appointments.AppointmentsListScreen
 import com.rodvarled.admin.ui.appointments.CompleteInstallationScreen
 import com.rodvarled.admin.ui.catalogadmin.CatalogAdminScreen
+import com.rodvarled.admin.ui.costing.InventoryAgingScreen
+import com.rodvarled.admin.ui.costing.PendingCostsScreen
+import com.rodvarled.admin.ui.costing.ProfitabilityScreen
 import com.rodvarled.admin.ui.compatibility.CompatibilityScreen
 import com.rodvarled.admin.ui.customers.CustomerDetailScreen
 import com.rodvarled.admin.ui.customers.CustomerFormScreen
@@ -222,6 +225,15 @@ fun RodvarNavHost(navController: NavHostController, modifier: Modifier = Modifie
         }
         composable(Screen.CatalogAdmin.route) {
             CatalogAdminScreen(navController = navController)
+        }
+        composable(Screen.InventoryAging.route) {
+            InventoryAgingScreen(navController = navController)
+        }
+        composable(Screen.Profitability.route) {
+            ProfitabilityScreen(navController = navController)
+        }
+        composable(Screen.PendingCosts.route) {
+            PendingCostsScreen(navController = navController)
         }
     }
 }

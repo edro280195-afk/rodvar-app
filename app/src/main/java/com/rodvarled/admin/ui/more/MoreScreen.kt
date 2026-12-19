@@ -13,6 +13,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.PriceCheck
+import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LocalOffer
@@ -73,6 +76,9 @@ fun MoreContent(fee: Double?, onOpen: (String) -> Unit) {
         MenuTile("Cobrar sin cita", "Llegó de pronto", Icons.Outlined.Payments, Tone.Green, Screen.DirectInstallation.route),
         MenuTile("Compras", "Lo que le compro a proveedores", Icons.Outlined.LocalShipping, Tone.Amber, Screen.Purchases.route),
         MenuTile("Categorías y medidas", "H11, 9005, T10…", Icons.Outlined.Category, Tone.Blue, Screen.CatalogAdmin.route),
+        MenuTile("Valor y antigüedad", "Cuánto tienes parado", Icons.Outlined.Inventory2, Tone.Blue, Screen.InventoryAging.route),
+        MenuTile("Ganancia por foco", "Lo que deja cada uno", Icons.Outlined.TrendingUp, Tone.Green, Screen.Profitability.route),
+        MenuTile("Costos por corregir", "Ventas sin costo", Icons.Outlined.PriceCheck, Tone.Amber, Screen.PendingCosts.route),
         MenuTile("Mis ganancias", "Cuánto gané", Icons.Outlined.BarChart, Tone.Green, Screen.Reports.route),
         MenuTile("Reseñas", "Lo que opinan", Icons.Outlined.StarOutline, Tone.Amber, Screen.Reviews.route),
         MenuTile("Fotos de tu página", "Lo que ven los clientes", Icons.Outlined.Image, Tone.Blue, Screen.Gallery.route),

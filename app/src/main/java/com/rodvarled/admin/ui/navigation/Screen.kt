@@ -85,4 +85,9 @@ sealed class Screen(val route: String) {
     }
     object Suppliers : Screen("suppliers")
     object CatalogAdmin : Screen("catalog-admin")
+
+    /** Valor y antigüedad del inventario, ganancia por foco y ventas con costo por corregir. */
+    object InventoryAging : Screen("inventory-aging")
+    object Profitability : Screen("profitability")
+    object PendingCosts : Screen("pending-costs")
 }
