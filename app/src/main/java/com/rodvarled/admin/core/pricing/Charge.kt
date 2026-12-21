@@ -21,8 +21,12 @@ data class ChargeLine(
     val listUnitPrice: Double,
     /** Precio unitario que realmente se cobra. */
     val unitPrice: Double,
-    val inventoryUnitCodes: List<String> = emptyList()
+    val inventoryUnitCodes: List<String> = emptyList(),
+    /** Si el renglón viene de un combo, cuál es: la venta queda marcada como «Combo: nombre». */
+    val comboId: Int? = null,
+    val comboName: String? = null
 ) {
+    val isCombo: Boolean get() = comboId != null
     val amount: Double get() = ChargeMath.round2(unitPrice * quantity)
     val listAmount: Double get() = ChargeMath.round2(listUnitPrice * quantity)
     val isDiscounted: Boolean get() = unitPrice < listUnitPrice
@@ -99,9 +103,15 @@ object ChargeMath {
     fun withoutLine(state: ChargeState, key: String): ChargeState =
         state.copy(lines = state.lines.filterNot { it.key == key }, totalOverride = null)
 
-    /** Agrega un renglón; si ya hay uno del mismo producto y variante, solo suma una pieza. */
+    /**
+     * Agrega un renglón; si ya hay uno del mismo producto y variante, solo suma una pieza.
+     * Un renglón de combo solo se junta con otro del mismo combo y al mismo precio: nunca con uno normal.
+     */
     fun withAddedLine(state: ChargeState, line: ChargeLine): ChargeState {
-        val existing = state.lines.firstOrNull { it.productId == line.productId && it.variantId == line.variantId }
+        val existing = state.lines.firstOrNull {
+            it.productId == line.productId && it.variantId == line.variantId && it.comboId == line.comboId &&
+                (line.comboId == null || it.unitPrice == line.unitPrice)
+        }
         val lines = if (existing != null) {
             state.lines.map { if (it === existing) it.copy(quantity = it.quantity + line.quantity) else it }
         } else {
@@ -109,6 +119,10 @@ object ChargeMath {
         }
         return state.copy(lines = lines, totalOverride = null)
     }
+
+    /** Agrega todas las piezas de un combo con el precio que ya trae cada una. */
+    fun withAddedCombo(state: ChargeState, lines: List<ChargeLine>): ChargeState =
+        lines.fold(state) { current, line -> withAddedLine(current, line) }
 
     fun withVisitFeeCharged(state: ChargeState, amount: Double): ChargeState =
         state.copy(visitFeeCharged = round2(max(0.0, amount)), totalOverride = null)
@@ -155,7 +169,8 @@ object ChargeMath {
             )
         }
 
-        val sameProduct = state.lines.lastOrNull { it.productId == productId && it.variantId == variantId }
+        // Una pieza de más escaneada se suma a un renglón normal, nunca a uno de combo (cobraría al precio del combo).
+        val sameProduct = state.lines.lastOrNull { it.productId == productId && it.variantId == variantId && it.comboId == null }
         if (sameProduct != null) {
             return state.copy(
                 lines = state.lines.map {

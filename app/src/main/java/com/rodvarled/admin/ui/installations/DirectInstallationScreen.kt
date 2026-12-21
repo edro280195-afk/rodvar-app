@@ -49,6 +49,7 @@ import com.rodvarled.admin.ui.components.ListCard
 import com.rodvarled.admin.ui.components.NoticeCard
 import com.rodvarled.admin.ui.components.PhoneInputField
 import com.rodvarled.admin.ui.components.Pill
+import com.rodvarled.admin.ui.charge.ComboPickerSheet
 import com.rodvarled.admin.ui.components.ProductPickerSheet
 import com.rodvarled.admin.ui.components.ScreenHeader
 import com.rodvarled.admin.ui.components.SectionTitle
@@ -72,6 +73,7 @@ fun DirectInstallationScreen(
     // 0 = ¿a quién le cobras?; de 1 a 4, los pasos del cobro.
     var step by rememberSaveable { mutableIntStateOf(0) }
     var showProductSheet by remember { mutableStateOf(false) }
+    var showComboSheet by remember { mutableStateOf(false) }
     val openScanner = { navController.navigate(Screen.QrScanner.route) }
 
     ScannerResults(navController, onCode = viewModel::onInventoryUnitScanned, onOpenList = { showProductSheet = true })
@@ -79,6 +81,7 @@ fun DirectInstallationScreen(
     val actions = ChargeActions(
         onAddProduct = { showProductSheet = true },
         onScan = openScanner,
+        onAddCombo = { showComboSheet = true },
         onUnitPriceChange = viewModel::onUnitPriceChange,
         onQuantityChange = viewModel::onQuantityChange,
         onRemoveLine = viewModel::removeLine,
@@ -141,6 +144,14 @@ fun DirectInstallationScreen(
                 onFinishWithoutSignature = { viewModel.submit(null) }
             )
         }
+    }
+
+    if (showComboSheet && uiState.done == null) {
+        ComboPickerSheet(
+            products = uiState.availableProducts,
+            onAdd = viewModel::addCombo,
+            onDismiss = { showComboSheet = false }
+        )
     }
 
     if (showProductSheet && uiState.done == null) {

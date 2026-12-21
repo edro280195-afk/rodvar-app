@@ -200,7 +200,13 @@ data class PriceRule(
     val isActive: Boolean = true,
     val productName: String = "",
     val variantName: String? = null,
-    val customerName: String? = null
+    val customerName: String? = null,
+    /** Precio al que queda el foco con esta oferta y lo que deja de margen (lo calcula el servidor). */
+    val promoPrice: Double = 0.0,
+    val referenceCostMxn: Double? = null,
+    val marginPercent: Double? = null,
+    val marginStatus: String = "SinCosto",
+    val marginMessage: String = ""
 )
 
 @Serializable

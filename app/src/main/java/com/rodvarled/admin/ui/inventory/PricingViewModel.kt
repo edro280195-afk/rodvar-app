@@ -5,12 +5,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rodvarled.admin.core.util.toUserMessage
 import com.rodvarled.admin.data.remote.dto.CustomerLookup
+import com.rodvarled.admin.data.remote.dto.PriceMargin
 import com.rodvarled.admin.data.remote.dto.PriceRule
 import com.rodvarled.admin.data.remote.dto.ProductDetail
 import com.rodvarled.admin.data.remote.dto.SavePriceRuleRequest
 import com.rodvarled.admin.data.repository.CatalogRepository
 import com.rodvarled.admin.data.repository.CustomersRepository
 import com.rodvarled.admin.data.repository.PricingRepository
+import com.rodvarled.admin.data.repository.StrategyRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -37,6 +39,8 @@ data class PricingUiState(
     val customer: CustomerLookup? = null,
     val priorityText: String = "0",
     val isSaving: Boolean = false,
+    /** Cuánto margen deja la oferta que se está capturando (lo calcula el servidor); nulo mientras no hay número. */
+    val margin: PriceMargin? = null,
     val error: String? = null,
     val message: String? = null
 ) {
@@ -50,12 +54,14 @@ class PricingViewModel @Inject constructor(
     private val catalogRepository: CatalogRepository,
     private val pricingRepository: PricingRepository,
     private val customersRepository: CustomersRepository,
+    private val strategyRepository: StrategyRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
     private val productId: Int = checkNotNull(savedStateHandle["id"])
     private val _uiState = MutableStateFlow(PricingUiState())
     val uiState = _uiState.asStateFlow()
     private var customerSearch: Job? = null
+    private var marginJob: Job? = null
 
     init { load() }
 
@@ -78,14 +84,53 @@ class PricingViewModel @Inject constructor(
         _uiState.value = _uiState.value.change().copy(error = null, message = null)
     }
 
-    fun onVariantChange(value: Int?) = update { copy(selectedVariantId = value) }
+    fun onVariantChange(value: Int?) {
+        update { copy(selectedVariantId = value) }
+        refreshMargin()
+    }
+
     fun onRuleTypeChange(value: String) = update { copy(ruleType = value) }
 
     // Cambiar la forma borra el número: 600 pesos no es 600 por ciento.
-    fun onDiscountTypeChange(value: String) = update { if (value == discountType) this else copy(discountType = value, valueText = "") }
+    fun onDiscountTypeChange(value: String) {
+        update { if (value == discountType) this else copy(discountType = value, valueText = "", margin = null) }
+        refreshMargin()
+    }
 
     fun onNameChange(value: String) = update { copy(name = value) }
-    fun onValueChange(value: String) = update { copy(valueText = value.filter { it.isDigit() || it == '.' }.take(10)) }
+
+    fun onValueChange(value: String) {
+        update { copy(valueText = value.filter { it.isDigit() || it == '.' }.take(10)) }
+        refreshMargin()
+    }
+
+    /**
+     * Le pregunta al servidor cuánto margen deja la oferta con lo capturado, con una pausa para no preguntar en cada número.
+     * Solo avisa: nunca impide guardar. Si no se puede calcular, simplemente no se muestra.
+     */
+    private fun refreshMargin() {
+        marginJob?.cancel()
+        val state = _uiState.value
+        val value = state.valueText.toDoubleOrNull()
+        if (value == null || value < 0 || (state.discountType == "Percentage" && value > 100)) {
+            _uiState.value = state.copy(margin = null)
+            return
+        }
+        marginJob = viewModelScope.launch {
+            delay(350)
+            strategyRepository.previewRule(
+                SavePriceRuleRequest(
+                    productId = productId,
+                    productBulbTypeId = state.selectedVariantId,
+                    name = "Vista previa",
+                    ruleType = "Promotion",
+                    discountType = state.discountType,
+                    value = value
+                )
+            ).onSuccess { _uiState.value = _uiState.value.copy(margin = it) }
+                .onFailure { _uiState.value = _uiState.value.copy(margin = null) }
+        }
+    }
     fun onMinimumQuantityChange(value: Int) = update { copy(minimumQuantity = value.coerceIn(2, 999)) }
     fun onPriorityChange(value: String) = update { copy(priorityText = value.filter { it.isDigit() || it == '-' }.take(5)) }
 
@@ -146,7 +191,7 @@ class PricingViewModel @Inject constructor(
                     isActive = true
                 )
             ).onSuccess {
-                _uiState.value = _uiState.value.copy(isSaving = false, name = "", valueText = "", customer = null, message = "Oferta guardada.")
+                _uiState.value = _uiState.value.copy(isSaving = false, name = "", valueText = "", customer = null, margin = null, message = "Oferta guardada.")
                 load()
             }.onFailure {
                 _uiState.value = _uiState.value.copy(isSaving = false, error = it.toUserMessage())

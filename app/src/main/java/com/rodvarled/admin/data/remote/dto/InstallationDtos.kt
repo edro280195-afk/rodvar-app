@@ -120,7 +120,8 @@ data class CreateDirectInstallationItem(
     val quantity: Int,
     val productBulbTypeId: Int? = null,
     val unitPrice: Double? = null,
-    val inventoryUnitCodes: List<String> = emptyList()
+    val inventoryUnitCodes: List<String> = emptyList(),
+    val comboId: Int? = null
 )
 
 @Serializable

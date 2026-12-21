@@ -19,6 +19,8 @@ import com.rodvarled.admin.ui.catalogadmin.CatalogAdminScreen
 import com.rodvarled.admin.ui.costing.InventoryAgingScreen
 import com.rodvarled.admin.ui.costing.PendingCostsScreen
 import com.rodvarled.admin.ui.costing.ProfitabilityScreen
+import com.rodvarled.admin.ui.combos.ComboFormScreen
+import com.rodvarled.admin.ui.combos.CombosScreen
 import com.rodvarled.admin.ui.compatibility.CompatibilityScreen
 import com.rodvarled.admin.ui.customers.CustomerDetailScreen
 import com.rodvarled.admin.ui.customers.CustomerFormScreen
@@ -44,6 +46,8 @@ import com.rodvarled.admin.ui.quotes.QuotesListScreen
 import com.rodvarled.admin.ui.reviews.ReviewsScreen
 import com.rodvarled.admin.ui.reports.ReportsScreen
 import com.rodvarled.admin.ui.scanner.QrScannerScreen
+import com.rodvarled.admin.ui.strategy.StrategyDetailScreen
+import com.rodvarled.admin.ui.strategy.StrategyScreen
 import com.rodvarled.admin.ui.warranties.WarrantyDetailScreen
 import com.rodvarled.admin.ui.warranties.WarrantiesListScreen
 
@@ -234,6 +238,27 @@ fun RodvarNavHost(navController: NavHostController, modifier: Modifier = Modifie
         }
         composable(Screen.PendingCosts.route) {
             PendingCostsScreen(navController = navController)
+        }
+        composable(Screen.Strategy.route) {
+            StrategyScreen(navController = navController)
+        }
+        composable(
+            Screen.StrategyProduct.route,
+            arguments = listOf(navArgument("id") { type = NavType.IntType })
+        ) {
+            StrategyDetailScreen(navController = navController)
+        }
+        composable(Screen.Combos.route) {
+            CombosScreen(navController = navController)
+        }
+        composable(
+            Screen.ComboForm.route,
+            arguments = listOf(
+                navArgument("id") { type = NavType.IntType; defaultValue = -1 },
+                navArgument("suggestion") { type = NavType.IntType; defaultValue = -1 }
+            )
+        ) {
+            ComboFormScreen(navController = navController)
         }
     }
 }

@@ -69,6 +69,7 @@ import com.rodvarled.admin.ui.components.IconTile
 import com.rodvarled.admin.ui.components.ListCard
 import com.rodvarled.admin.ui.components.MoneyField
 import com.rodvarled.admin.ui.components.NoticeCard
+import com.rodvarled.admin.ui.components.Pill
 import com.rodvarled.admin.ui.components.ScreenHeader
 import com.rodvarled.admin.ui.components.SectionTitle
 import com.rodvarled.admin.ui.components.SignatureBox
@@ -182,6 +183,9 @@ private fun ChargeLineCard(line: ChargeLine, actions: ChargeActions) {
                     listOfNotNull(line.name, line.variantName).joinToString(" · "),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold)
                 )
+                if (line.comboName != null) {
+                    Pill("Combo: ${line.comboName}", tone = Tone.Green, icon = Icons.Outlined.LocalOffer)
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -257,6 +261,7 @@ private fun AddProductButtons(actions: ChargeActions, addLabel: String) {
         BigButton(addLabel, actions.onAddProduct, icon = Icons.Filled.Add, style = BigButtonStyle.Soft, height = 52.dp, modifier = Modifier.weight(1f))
         BigButton("Escanear", actions.onScan, icon = Icons.Filled.QrCodeScanner, style = BigButtonStyle.Soft, height = 52.dp, modifier = Modifier.weight(1f))
     }
+    BigButton("Agregar combo", actions.onAddCombo, icon = Icons.Outlined.LocalOffer, style = BigButtonStyle.Soft, height = 52.dp)
 }
 
 @Composable

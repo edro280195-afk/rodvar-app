@@ -120,7 +120,9 @@ data class InstallationItemSelectionRequest(
     val quantity: Int = 0,
     // Precio unitario acordado; null = usa el de la cotización o el de catálogo.
     val unitPrice: Double? = null,
-    val inventoryUnitCodes: List<String> = emptyList()
+    val inventoryUnitCodes: List<String> = emptyList(),
+    // Si el renglón viene de un combo, la venta queda marcada como «Combo: nombre».
+    val comboId: Int? = null
 )
 
 @Serializable

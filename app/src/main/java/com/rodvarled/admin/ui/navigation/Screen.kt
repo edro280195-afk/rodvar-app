@@ -90,4 +90,18 @@ sealed class Screen(val route: String) {
     object InventoryAging : Screen("inventory-aging")
     object Profitability : Screen("profitability")
     object PendingCosts : Screen("pending-costs")
+
+    /** Margen de cada foco con avisos, y lo que decides de cada uno. */
+    object Strategy : Screen("strategy")
+    object StrategyProduct : Screen("strategy/{id}") {
+        fun of(id: Int) = "strategy/$id"
+    }
+
+    /** Combos: varios focos a un solo precio. Se crea nuevo, se cambia uno o se parte de una sugerencia. */
+    object Combos : Screen("combos")
+    object ComboForm : Screen("combos/form?id={id}&suggestion={suggestion}") {
+        fun create() = "combos/form"
+        fun edit(id: Int) = "combos/form?id=$id"
+        fun fromSuggestion(index: Int) = "combos/form?suggestion=$index"
+    }
 }

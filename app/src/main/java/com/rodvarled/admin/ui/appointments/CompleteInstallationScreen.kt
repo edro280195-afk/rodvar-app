@@ -29,6 +29,7 @@ import com.rodvarled.admin.ui.charge.RevisionCharge
 import com.rodvarled.admin.ui.charge.ScannerResults
 import com.rodvarled.admin.ui.components.BigButton
 import com.rodvarled.admin.ui.components.NoticeCard
+import com.rodvarled.admin.ui.charge.ComboPickerSheet
 import com.rodvarled.admin.ui.components.ProductPickerSheet
 import com.rodvarled.admin.ui.components.ScreenHeader
 import com.rodvarled.admin.ui.components.Tone
@@ -46,6 +47,7 @@ fun CompleteInstallationScreen(
     val signatureState = rememberSignaturePadState()
     var step by rememberSaveable { mutableIntStateOf(1) }
     var showProductSheet by remember { mutableStateOf(false) }
+    var showComboSheet by remember { mutableStateOf(false) }
     val openScanner = { navController.navigate(Screen.QrScanner.route) }
 
     ScannerResults(navController, onCode = viewModel::onInventoryUnitScanned, onOpenList = { showProductSheet = true })
@@ -53,6 +55,7 @@ fun CompleteInstallationScreen(
     val actions = ChargeActions(
         onAddProduct = { showProductSheet = true },
         onScan = openScanner,
+        onAddCombo = { showComboSheet = true },
         onUnitPriceChange = viewModel::onUnitPriceChange,
         onQuantityChange = viewModel::onQuantityChange,
         onRemoveLine = viewModel::removeLine,
@@ -106,6 +109,14 @@ fun CompleteInstallationScreen(
             signatureState = signatureState,
             checklistRequired = true,
             onFinish = { viewModel.submit(signatureState.exportPngBase64()) }
+        )
+    }
+
+    if (showComboSheet && uiState.done == null) {
+        ComboPickerSheet(
+            products = uiState.availableProducts,
+            onAdd = viewModel::addCombo,
+            onDismiss = { showComboSheet = false }
         )
     }
 

@@ -14,8 +14,9 @@ class ChargeMathTest {
         quantity: Int = 1,
         listUnitPrice: Double = 1000.0,
         unitPrice: Double = listUnitPrice,
-        codes: List<String> = emptyList()
-    ) = ChargeLine(key, productId, variantId, "Producto $productId", null, quantity, listUnitPrice, unitPrice, codes)
+        codes: List<String> = emptyList(),
+        comboId: Int? = null
+    ) = ChargeLine(key, productId, variantId, "Producto $productId", null, quantity, listUnitPrice, unitPrice, codes, comboId, comboId?.let { "Combo $it" })
 
     @Test
     fun totalIsTheSumOfLines() {
@@ -118,6 +119,74 @@ class ChargeMathTest {
         assertEquals(1, state.lines.size)
         assertEquals(2, state.lines[0].quantity)
         assertEquals(2000.0, state.total, 0.0)
+    }
+
+    @Test
+    fun aComboLineNeverMergesWithANormalLineOfTheSameProduct() {
+        val normal = ChargeState(lines = listOf(line("a", unitPrice = 1000.0)))
+
+        val result = ChargeMath.withAddedLine(normal, line("b", unitPrice = 600.0, comboId = 5))
+
+        assertEquals(2, result.lines.size)
+        assertEquals(1000.0, result.lines[0].unitPrice, 0.0)
+        assertEquals(600.0, result.lines[1].unitPrice, 0.0)
+        assertEquals(1600.0, result.total, 0.0)
+    }
+
+    @Test
+    fun addingTheSameComboTwiceAtTheSamePriceJoinsThePieces() {
+        val combo = listOf(line("a", productId = 1, unitPrice = 700.0, comboId = 5), line("b", productId = 2, unitPrice = 500.0, comboId = 5))
+        val again = listOf(line("c", productId = 1, unitPrice = 700.0, comboId = 5), line("d", productId = 2, unitPrice = 500.0, comboId = 5))
+
+        val result = ChargeMath.withAddedCombo(ChargeMath.withAddedCombo(ChargeState(), combo), again)
+
+        assertEquals(2, result.lines.size)
+        assertEquals(listOf(2, 2), result.lines.map { it.quantity })
+        assertEquals(2400.0, result.total, 0.0)
+    }
+
+    @Test
+    fun aComboWithADifferentPriceStaysOnItsOwnLine() {
+        val first = ChargeMath.withAddedCombo(ChargeState(), listOf(line("a", unitPrice = 700.0, comboId = 5)))
+        val edited = ChargeMath.withUnitPrice(first, "a", 650.0)
+
+        val result = ChargeMath.withAddedCombo(edited, listOf(line("b", unitPrice = 700.0, comboId = 5)))
+
+        assertEquals(2, result.lines.size)
+        assertEquals(1350.0, result.total, 0.0)
+    }
+
+    @Test
+    fun addingACombosLinesResetsATypedTotal() {
+        val typed = ChargeMath.withTotal(ChargeState(lines = listOf(line("a"))), 800.0)
+
+        val result = ChargeMath.withAddedCombo(typed, listOf(line("b", productId = 2, unitPrice = 500.0, comboId = 5)))
+
+        assertNull(result.totalOverride)
+        assertEquals(1300.0, result.total, 0.0)
+    }
+
+    @Test
+    fun anExtraScannedPieceNeverJoinsAComboLine() {
+        val state = ChargeState(lines = listOf(line("a", unitPrice = 600.0, comboId = 5, codes = listOf("RVU-1"))))
+
+        val result = ChargeMath.withScannedUnit(state, "RVU-2") { line("new", unitPrice = 1000.0) }
+
+        assertEquals(2, result.lines.size)
+        assertEquals(1, result.lines[0].quantity)
+        assertEquals(1000.0, result.lines[1].unitPrice, 0.0)
+        assertEquals(listOf("RVU-2"), result.lines[1].inventoryUnitCodes)
+    }
+
+    @Test
+    fun aScannedCodeStillFillsAComboLineThatHasRoom() {
+        val state = ChargeState(lines = listOf(line("a", quantity = 2, unitPrice = 600.0, comboId = 5)))
+
+        val result = ChargeMath.withScannedUnit(state, "RVU-1") { line("new") }
+
+        assertEquals(1, result.lines.size)
+        assertEquals(listOf("RVU-1"), result.lines[0].inventoryUnitCodes)
+        assertEquals(5, result.lines[0].comboId)
     }
 
     @Test

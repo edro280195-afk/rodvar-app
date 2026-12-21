@@ -7,6 +7,7 @@ import com.rodvarled.admin.core.media.MediaFiles
 import com.rodvarled.admin.core.media.MediaStage
 import com.rodvarled.admin.core.media.MediaUploadScheduler
 import com.rodvarled.admin.core.pricing.ChargeMath
+import com.rodvarled.admin.core.pricing.ChargeLine
 import com.rodvarled.admin.core.pricing.ChargeState
 import com.rodvarled.admin.core.pricing.toChargeLine
 import com.rodvarled.admin.core.util.toUserMessage
@@ -232,6 +233,17 @@ class DirectInstallationViewModel @Inject constructor(
         )
     }
 
+    /** Agrega los focos de un combo con el precio que ya trae cada uno (si estaba en revisión, pasa a instalación). */
+    fun addCombo(lines: List<ChargeLine>) {
+        val state = _uiState.value
+        val base = if (state.isRevision) ChargeState() else state.charge
+        _uiState.value = state.copy(
+            serviceType = SERVICE_TYPE_INSTALLATION,
+            charge = ChargeMath.withAddedCombo(base, lines),
+            error = null
+        )
+    }
+
     fun onUnitPriceChange(key: String, price: Double) = updateCharge { ChargeMath.withUnitPrice(it, key, price) }
     fun onQuantityChange(key: String, quantity: Int) = updateCharge { ChargeMath.withQuantity(it, key, quantity) }
     fun removeLine(key: String) = updateCharge { ChargeMath.withoutLine(it, key) }
@@ -312,7 +324,7 @@ class DirectInstallationViewModel @Inject constructor(
                 visitFeeCredit = charge.visitFeeCredit.takeIf { it > 0.0 },
                 items = charge.lines.map {
                     // El precio que se ve en pantalla es el que se cobra y el que queda registrado.
-                    CreateDirectInstallationItem(it.productId, it.quantity, it.variantId, it.unitPrice, it.inventoryUnitCodes)
+                    CreateDirectInstallationItem(it.productId, it.quantity, it.variantId, it.unitPrice, it.inventoryUnitCodes, it.comboId)
                 }
             )
 

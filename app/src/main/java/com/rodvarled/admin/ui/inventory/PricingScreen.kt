@@ -29,7 +29,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -37,6 +39,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import com.rodvarled.admin.core.pricing.ChargeMath
 import com.rodvarled.admin.data.remote.dto.CustomerLookup
+import com.rodvarled.admin.data.remote.dto.MarginStatus
+import com.rodvarled.admin.data.remote.dto.PriceMargin
 import com.rodvarled.admin.data.remote.dto.PriceRule
 import com.rodvarled.admin.ui.components.BigButton
 import com.rodvarled.admin.ui.components.BigField
@@ -52,9 +56,14 @@ import com.rodvarled.admin.ui.components.NumberStepper
 import com.rodvarled.admin.ui.components.Pill
 import com.rodvarled.admin.ui.components.ScreenHeader
 import com.rodvarled.admin.ui.components.SectionTitle
+import com.rodvarled.admin.ui.components.SoftCard
 import com.rodvarled.admin.ui.components.SwitchRow
 import com.rodvarled.admin.ui.components.Tone
 import com.rodvarled.admin.ui.components.formatMoney
+import com.rodvarled.admin.ui.costing.formatPercent
+import com.rodvarled.admin.ui.strategy.marginPillText
+import com.rodvarled.admin.ui.strategy.marginStatusText
+import com.rodvarled.admin.ui.strategy.marginTone
 
 private val RULE_TYPES = listOf("Promotion" to "Promoción", "Quantity" to "Por cantidad", "Customer" to "Cliente frecuente")
 
@@ -193,6 +202,7 @@ fun PricingContent(state: PricingUiState, actions: PricingActions) {
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+            state.margin?.let { MarginCard(it) }
             ExpandRow(
                 text = "Más opciones",
                 expanded = showMore,
@@ -220,6 +230,30 @@ fun PricingContent(state: PricingUiState, actions: PricingActions) {
                 enabled = value != null,
                 loading = state.isSaving
             )
+        }
+    }
+}
+
+/** Cuánto deja la oferta frente al costo. Solo avisa: guardar siempre se puede. */
+@Composable
+private fun MarginCard(margin: PriceMargin) {
+    val tone = marginTone(margin.status)
+    SoftCard(color = tone.container, contentColor = tone.content, padding = 16.dp, radius = 24.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(marginStatusText(margin.status), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    marginPillText(margin.status, margin.marginPercent),
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold)
+                )
+            }
+            margin.referenceCostMxn?.let { Pill("Costo ${formatMoney(it)}", tone = Tone.White) }
+        }
+        if (margin.message.isNotBlank()) {
+            Text(margin.message, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(top = 6.dp))
+        }
+        margin.costSource?.let {
+            Text("Costo de: $it", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
@@ -266,6 +300,8 @@ private fun describeRule(rule: PriceRule): String {
         what,
         if (rule.ruleType == "Quantity") "desde ${rule.minimumQuantity}" else null,
         rule.variantName,
-        rule.customerName
+        rule.customerName,
+        rule.marginPercent?.let { "deja ${formatPercent(it)}" }
+            ?: if (rule.marginStatus == MarginStatus.NO_COST) "sin costo para calcular" else null
     ).joinToString(" · ")
 }

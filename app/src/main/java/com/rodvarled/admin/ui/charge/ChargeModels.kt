@@ -48,6 +48,7 @@ data class ChargeFlowState(
 data class ChargeActions(
     val onAddProduct: () -> Unit = {},
     val onScan: () -> Unit = {},
+    val onAddCombo: () -> Unit = {},
     val onUnitPriceChange: (key: String, price: Double) -> Unit = { _, _ -> },
     val onQuantityChange: (key: String, quantity: Int) -> Unit = { _, _ -> },
     val onRemoveLine: (key: String) -> Unit = {},

@@ -8,6 +8,7 @@ import com.rodvarled.admin.core.media.MediaFiles
 import com.rodvarled.admin.core.media.MediaStage
 import com.rodvarled.admin.core.media.MediaUploadScheduler
 import com.rodvarled.admin.core.pricing.ChargeMath
+import com.rodvarled.admin.core.pricing.ChargeLine
 import com.rodvarled.admin.core.pricing.ChargeState
 import com.rodvarled.admin.core.pricing.toChargeLine
 import com.rodvarled.admin.core.util.toUserMessage
@@ -198,6 +199,9 @@ class CompleteInstallationViewModel @Inject constructor(
     fun addProduct(product: ProductDetail, variant: BulbTypeVariant?) =
         updateCharge { ChargeMath.withAddedLine(it, product.toChargeLine(variant)) }
 
+    /** Agrega los focos de un combo con el precio que ya trae cada uno. */
+    fun addCombo(lines: List<ChargeLine>) = updateCharge { ChargeMath.withAddedCombo(it, lines) }
+
     fun onUnitPriceChange(key: String, price: Double) = updateCharge { ChargeMath.withUnitPrice(it, key, price) }
     fun onQuantityChange(key: String, quantity: Int) = updateCharge { ChargeMath.withQuantity(it, key, quantity) }
     fun removeLine(key: String) = updateCharge { ChargeMath.withoutLine(it, key) }
@@ -291,7 +295,8 @@ class CompleteInstallationViewModel @Inject constructor(
                         productBulbTypeId = it.variantId,
                         quantity = it.quantity,
                         unitPrice = it.unitPrice,
-                        inventoryUnitCodes = it.inventoryUnitCodes
+                        inventoryUnitCodes = it.inventoryUnitCodes,
+                        comboId = it.comboId
                     )
                 },
                 itemsAreFinal = true,
