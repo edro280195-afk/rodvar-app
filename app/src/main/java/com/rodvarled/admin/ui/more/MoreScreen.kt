@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.QueryStats
 import androidx.compose.material.icons.outlined.RequestQuote
@@ -83,6 +84,7 @@ fun MoreContent(fee: Double?, onOpen: (String) -> Unit) {
         MenuTile("Costos por corregir", "Ventas sin costo", Icons.Outlined.PriceCheck, Tone.Amber, Screen.PendingCosts.route),
         MenuTile("Estrategia de precios", "Margen y avisos", Icons.Outlined.QueryStats, Tone.Blue, Screen.Strategy.route),
         MenuTile("Combos", "Varios focos, un precio", Icons.Outlined.Style, Tone.Green, Screen.Combos.route),
+        MenuTile("Financiamiento", "Lo que debes y recuperas", Icons.Outlined.AccountBalanceWallet, Tone.Amber, Screen.Financing.route),
         MenuTile("Mis ganancias", "Cuánto gané", Icons.Outlined.BarChart, Tone.Green, Screen.Reports.route),
         MenuTile("Reseñas", "Lo que opinan", Icons.Outlined.StarOutline, Tone.Amber, Screen.Reviews.route),
         MenuTile("Fotos de tu página", "Lo que ven los clientes", Icons.Outlined.Image, Tone.Blue, Screen.Gallery.route),

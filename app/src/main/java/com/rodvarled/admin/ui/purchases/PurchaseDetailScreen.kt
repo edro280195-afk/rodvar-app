@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -77,6 +78,7 @@ fun PurchaseDetailScreen(
         state = state,
         onBack = { navController.popBackStack() },
         onEdit = { navController.navigate(Screen.PurchaseForm.edit(purchaseId)) },
+        onOpenFinancing = { navController.navigate(Screen.FinancingDetail.of(purchaseId)) },
         onRetry = viewModel::load,
         onReceive = viewModel::receive,
         onCancel = viewModel::cancel,
@@ -91,6 +93,7 @@ fun PurchaseDetailContent(
     state: PurchaseDetailUiState,
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    onOpenFinancing: () -> Unit,
     onRetry: () -> Unit,
     onReceive: (String) -> Unit,
     onCancel: () -> Unit,
@@ -115,7 +118,7 @@ fun PurchaseDetailContent(
                 onRetry = onRetry,
                 modifier = Modifier.weight(1f).fillMaxWidth()
             )
-            else -> PurchaseBody(purchase, state, onReceive, onCancel, onReopen, onToggleHistory, onDismissActionError)
+            else -> PurchaseBody(purchase, state, onReceive, onCancel, onReopen, onToggleHistory, onDismissActionError, onOpenFinancing)
         }
     }
 }
@@ -128,7 +131,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.PurchaseBody(
     onCancel: () -> Unit,
     onReopen: () -> Unit,
     onToggleHistory: () -> Unit,
-    onDismissActionError: () -> Unit
+    onDismissActionError: () -> Unit,
+    onOpenFinancing: () -> Unit
 ) {
     // Fecha con la que se va a recibir; null = ninguna confirmación abierta.
     var pendingReceiveDate by remember { mutableStateOf<String?>(null) }
@@ -145,6 +149,15 @@ private fun androidx.compose.foundation.layout.ColumnScope.PurchaseBody(
     ) {
         StatusCard(purchase)
         MoneyCard(purchase)
+
+        if (purchase.status != PurchaseStatus.CANCELLED) {
+            ListCard(
+                title = "Pagos y capital recuperado",
+                subtitle = "Su plan de pagos y cuánto de lo que pagaste ya recuperaste vendiendo",
+                onClick = onOpenFinancing,
+                leading = { IconTile(Icons.Outlined.AccountBalanceWallet, tone = Tone.Amber, size = 44.dp) }
+            )
+        }
 
         SectionTitle("Lo que compraste") {
             Pill("${purchase.pieces} ${if (purchase.pieces == 1) "pieza" else "piezas"}", tone = Tone.Gray)

@@ -22,6 +22,9 @@ import com.rodvarled.admin.ui.costing.ProfitabilityScreen
 import com.rodvarled.admin.ui.combos.ComboFormScreen
 import com.rodvarled.admin.ui.combos.CombosScreen
 import com.rodvarled.admin.ui.compatibility.CompatibilityScreen
+import com.rodvarled.admin.ui.financing.FinancingDetailScreen
+import com.rodvarled.admin.ui.financing.FinancingPlanScreen
+import com.rodvarled.admin.ui.financing.FinancingScreen
 import com.rodvarled.admin.ui.customers.CustomerDetailScreen
 import com.rodvarled.admin.ui.customers.CustomerFormScreen
 import com.rodvarled.admin.ui.customers.CustomersListScreen
@@ -247,6 +250,21 @@ fun RodvarNavHost(navController: NavHostController, modifier: Modifier = Modifie
             arguments = listOf(navArgument("id") { type = NavType.IntType })
         ) {
             StrategyDetailScreen(navController = navController)
+        }
+        composable(Screen.Financing.route) {
+            FinancingScreen(navController = navController)
+        }
+        composable(
+            Screen.FinancingDetail.route,
+            arguments = listOf(navArgument("id") { type = NavType.IntType })
+        ) {
+            FinancingDetailScreen(navController = navController)
+        }
+        composable(
+            Screen.FinancingPlan.route,
+            arguments = listOf(navArgument("id") { type = NavType.IntType })
+        ) {
+            FinancingPlanScreen(navController = navController)
         }
         composable(Screen.Combos.route) {
             CombosScreen(navController = navController)

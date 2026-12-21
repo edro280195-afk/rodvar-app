@@ -97,6 +97,15 @@ sealed class Screen(val route: String) {
         fun of(id: Int) = "strategy/$id"
     }
 
+    /** Compras a plazos y capital recuperado: lista, una compra con su plan y el formulario del plan. */
+    object Financing : Screen("financing")
+    object FinancingDetail : Screen("financing/{id}") {
+        fun of(id: Int) = "financing/$id"
+    }
+    object FinancingPlan : Screen("financing/{id}/plan") {
+        fun of(id: Int) = "financing/$id/plan"
+    }
+
     /** Combos: varios focos a un solo precio. Se crea nuevo, se cambia uno o se parte de una sugerencia. */
     object Combos : Screen("combos")
     object ComboForm : Screen("combos/form?id={id}&suggestion={suggestion}") {

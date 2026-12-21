@@ -10,6 +10,7 @@ import com.rodvarled.admin.data.remote.api.CatalogApi
 import com.rodvarled.admin.data.remote.api.PurchasesApi
 import com.rodvarled.admin.data.remote.api.CompatibilityApi
 import com.rodvarled.admin.data.remote.api.CostingApi
+import com.rodvarled.admin.data.remote.api.FinancingApi
 import com.rodvarled.admin.data.remote.api.StrategyApi
 import com.rodvarled.admin.data.remote.api.CustomersApi
 import com.rodvarled.admin.data.remote.api.GalleryApi
@@ -186,6 +187,10 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideStrategyApi(@AuthenticatedClient retrofit: Retrofit): StrategyApi = retrofit.create(StrategyApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideFinancingApi(@AuthenticatedClient retrofit: Retrofit): FinancingApi = retrofit.create(FinancingApi::class.java)
 
     @Provides
     @Singleton
