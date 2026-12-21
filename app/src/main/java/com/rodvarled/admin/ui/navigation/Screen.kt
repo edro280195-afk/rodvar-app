@@ -106,6 +106,10 @@ sealed class Screen(val route: String) {
         fun of(id: Int) = "financing/$id/plan"
     }
 
+    /** Qué reponer (ritmo de venta, cuánto dura y cuánto pedir) e indicadores del negocio. */
+    object Replenishment : Screen("replenishment")
+    object Indicators : Screen("indicators")
+
     /** Combos: varios focos a un solo precio. Se crea nuevo, se cambia uno o se parte de una sugerencia. */
     object Combos : Screen("combos")
     object ComboForm : Screen("combos/form?id={id}&suggestion={suggestion}") {
