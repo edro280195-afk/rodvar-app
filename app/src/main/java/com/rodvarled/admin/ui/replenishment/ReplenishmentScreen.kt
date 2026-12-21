@@ -204,8 +204,8 @@ private fun ReplenishmentList(
 
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChoicePill(state.filter == ReplenishmentFilter.TO_ORDER, "Por pedir (${state.toOrderCount})", { onFilter(ReplenishmentFilter.TO_ORDER) }, minHeight = 44.dp)
-                ChoicePill(state.filter == ReplenishmentFilter.URGENT, "Urgentes (${state.urgentProducts})", { onFilter(ReplenishmentFilter.URGENT) }, minHeight = 44.dp)
+                ChoicePill(state.filter == ReplenishmentFilter.TO_ORDER, "Por pedir", { onFilter(ReplenishmentFilter.TO_ORDER) }, minHeight = 44.dp)
+                ChoicePill(state.filter == ReplenishmentFilter.URGENT, "Urgentes", { onFilter(ReplenishmentFilter.URGENT) }, minHeight = 44.dp)
                 ChoicePill(state.filter == ReplenishmentFilter.ALL, "Todos", { onFilter(ReplenishmentFilter.ALL) }, minHeight = 44.dp)
             }
         }
@@ -377,7 +377,8 @@ private fun RowBlock(state: ReplenishmentUiState, row: ReplenishmentRow, onQuant
         row.expectedArrival?.takeIf { row.incoming > 0 }?.let {
             Text("Lo que viene llega hacia el ${formatLongDate(it)}.", style = MaterialTheme.typography.bodySmall, color = RodvarTextSecondary)
         }
-        if (row.salesMayBeLimited) {
+        // El mensaje del servidor ya lo dice cuando es el caso; aquí solo se agrega si faltara.
+        if (row.salesMayBeLimited && !row.message.contains("Estuvo en cero")) {
             Text(
                 "Estuvo en cero: tus ventas reales pudieron ser más.",
                 style = MaterialTheme.typography.bodySmall,

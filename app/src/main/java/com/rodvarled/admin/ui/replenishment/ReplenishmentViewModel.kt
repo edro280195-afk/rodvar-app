@@ -58,14 +58,6 @@ data class ReplenishmentUiState(
         get() = overview?.products.orEmpty().filter { it.isActive && it.isReplenished }.flatMap { it.rows }
 
     val totals: OrderTotals get() = orderTotals(allRows, ::quantityOf)
-
-    val toOrderCount: Int
-        get() = overview?.products.orEmpty().count { it.isActive && it.isReplenished && it.rows.any { row -> quantityOf(row) > 0 } }
-
-    val urgentProducts: Int
-        get() = overview?.products.orEmpty().count {
-            it.isActive && it.isReplenished && it.rows.any { row -> row.status == ReplenishmentStatus.OUT_OF_STOCK || row.status == ReplenishmentStatus.ORDER_NOW }
-        }
 }
 
 @HiltViewModel

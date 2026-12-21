@@ -55,7 +55,8 @@ fun rowFacts(row: ReplenishmentRow): String {
     if (row.incoming > 0) parts += "vienen ${row.incoming}"
     if (row.pacePerWeek > 0.0) {
         parts += "vendes ${String.format(Locale.US, "%.1f", row.pacePerWeek)} por semana"
-        parts += coverText(row)
+        // Con existencia en cero "Hay 0" ya lo dice; lo que dura solo importa si hay algo en el estante.
+        if (row.stock > 0) parts += coverText(row)
     } else if (row.sold90 > 0) {
         parts += "${row.sold90} vendida${if (row.sold90 == 1) "" else "s"} en 90 días"
     }

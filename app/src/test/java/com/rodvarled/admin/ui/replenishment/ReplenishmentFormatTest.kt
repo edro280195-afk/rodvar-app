@@ -152,6 +152,11 @@ class ReplenishmentFormatTest {
         assertEquals("Hay 4 · 2 vendidas en 90 días", rowFacts(row(stock = 4, sold90 = 2)))
         assertEquals("Hay 4 · 1 vendida en 90 días", rowFacts(row(stock = 4, sold90 = 1)))
         assertEquals("Hay 0", rowFacts(row(stock = 0)))
+        // En cero no se repite "sin existencia": solo lo que viene y el ritmo.
+        assertEquals(
+            "Hay 0 · vienen 5 · vendes 1.7 por semana",
+            rowFacts(row(stock = 0, incoming = 5, pacePerWeek = 1.7, coverDays = 0))
+        )
     }
 
     @Test
@@ -332,7 +337,6 @@ class ReplenishmentFormatTest {
         val state = stateWith(urgent, fine, off, inactive, filter = ReplenishmentFilter.TO_ORDER)
 
         assertEquals(listOf("A"), state.products.map { it.productName })
-        assertEquals(1, state.toOrderCount)
         assertEquals(8, state.totals.pieces)
     }
 
@@ -345,7 +349,6 @@ class ReplenishmentFormatTest {
         val state = stateWith(agotado, pedirYa, pronto, filter = ReplenishmentFilter.URGENT)
 
         assertEquals(listOf("A", "B"), state.products.map { it.productName })
-        assertEquals(2, state.urgentProducts)
     }
 
     @Test
@@ -368,7 +371,7 @@ class ReplenishmentFormatTest {
         val state = stateWith(p, filter = ReplenishmentFilter.TO_ORDER, adjusted = mapOf(r.key to 0))
 
         assertTrue(state.products.isEmpty())
-        assertEquals(0, state.toOrderCount)
+        assertEquals(0, state.totals.pieces)
     }
 
     @Test
