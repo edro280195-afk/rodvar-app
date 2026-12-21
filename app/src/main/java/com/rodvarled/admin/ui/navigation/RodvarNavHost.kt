@@ -27,6 +27,9 @@ import com.rodvarled.admin.ui.financing.FinancingPlanScreen
 import com.rodvarled.admin.ui.financing.FinancingScreen
 import com.rodvarled.admin.ui.indicators.IndicatorsScreen
 import com.rodvarled.admin.ui.replenishment.ReplenishmentScreen
+import com.rodvarled.admin.ui.ads.AdEditorScreen
+import com.rodvarled.admin.ui.ads.AdSuggestionsScreen
+import com.rodvarled.admin.ui.ads.AdsScreen
 import com.rodvarled.admin.ui.customers.CustomerDetailScreen
 import com.rodvarled.admin.ui.customers.CustomerFormScreen
 import com.rodvarled.admin.ui.customers.CustomersListScreen
@@ -273,6 +276,24 @@ fun RodvarNavHost(navController: NavHostController, modifier: Modifier = Modifie
         }
         composable(Screen.Indicators.route) {
             IndicatorsScreen(navController = navController)
+        }
+        composable(Screen.Ads.route) {
+            AdsScreen(navController = navController)
+        }
+        composable(Screen.AdSuggestions.route) {
+            AdSuggestionsScreen(navController = navController)
+        }
+        composable(
+            Screen.AdEditor.route,
+            arguments = listOf(
+                navArgument("id") { type = NavType.IntType; defaultValue = -1 },
+                navArgument("kind") { type = NavType.StringType; defaultValue = "" },
+                navArgument("productId") { type = NavType.IntType; defaultValue = -1 },
+                navArgument("comboId") { type = NavType.IntType; defaultValue = -1 },
+                navArgument("ruleId") { type = NavType.IntType; defaultValue = -1 }
+            )
+        ) {
+            AdEditorScreen(navController = navController)
         }
         composable(Screen.Combos.route) {
             CombosScreen(navController = navController)

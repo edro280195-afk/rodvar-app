@@ -110,6 +110,23 @@ sealed class Screen(val route: String) {
     object Replenishment : Screen("replenishment")
     object Indicators : Screen("indicators")
 
+    /** Publicidad: piezas de texto y fotos listas para publicar, y qué conviene anunciar. */
+    object Ads : Screen("ads")
+    object AdSuggestions : Screen("ads/suggestions")
+    object AdEditor : Screen("ads/editor?id={id}&kind={kind}&productId={productId}&comboId={comboId}&ruleId={ruleId}") {
+        fun create() = "ads/editor"
+        fun edit(id: Int) = "ads/editor?id=$id"
+
+        /** Pieza nueva con el tipo y lo que se anuncia ya elegidos (desde "Qué conviene anunciar"). */
+        fun from(kind: String, productId: Int?, comboId: Int?, ruleId: Int?): String {
+            val parts = mutableListOf("kind=$kind")
+            productId?.let { parts += "productId=$it" }
+            comboId?.let { parts += "comboId=$it" }
+            ruleId?.let { parts += "ruleId=$it" }
+            return "ads/editor?" + parts.joinToString("&")
+        }
+    }
+
     /** Combos: varios focos a un solo precio. Se crea nuevo, se cambia uno o se parte de una sugerencia. */
     object Combos : Screen("combos")
     object ComboForm : Screen("combos/form?id={id}&suggestion={suggestion}") {

@@ -11,6 +11,7 @@ import com.rodvarled.admin.data.remote.api.PurchasesApi
 import com.rodvarled.admin.data.remote.api.CompatibilityApi
 import com.rodvarled.admin.data.remote.api.CostingApi
 import com.rodvarled.admin.data.remote.api.FinancingApi
+import com.rodvarled.admin.data.remote.api.AdsApi
 import com.rodvarled.admin.data.remote.api.ReplenishmentApi
 import com.rodvarled.admin.data.remote.api.StrategyApi
 import com.rodvarled.admin.data.remote.api.CustomersApi
@@ -196,6 +197,10 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideReplenishmentApi(@AuthenticatedClient retrofit: Retrofit): ReplenishmentApi = retrofit.create(ReplenishmentApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideAdsApi(@AuthenticatedClient retrofit: Retrofit): AdsApi = retrofit.create(AdsApi::class.java)
 
     @Provides
     @Singleton
